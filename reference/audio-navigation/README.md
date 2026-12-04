@@ -46,6 +46,7 @@ Layer their volumes (ambient bed quietest, events louder, speech interrupts) and
 | **A Hero's Call** | [`a-heros-call/`](a-heros-call/) | MonoGame / .NET 4.0 | Full managed decompile | Reactive radar (style 1) + scanning, beacons, zones, spatial audio, speech — the complete suite |
 | **Swamp** | [`swamp/`](swamp/navigation-spec.md) | Native VB6 (Ghidra) | Decompile + map format | Polar scan radar (style 2) + collision sounds + zones, from a totally different engine |
 | **Wall sonification** | [`wall-sonification/`](wall-sonification/) | Unity Mono **and** IL2CPP (BepInEx) | **Our own mods** (Core Keeper, DRG, Megabonk) | Continuous directional wall tones (style 3) + collision/vertical cues + IL2CPP NAudio synth |
+| **Kakarot checked walking** | [Checked walking in Kakarot](../dbz-kakarot/checked-walking/) | Unreal 4.21 / 4.27, C++ reference | Native collision queries and an HD gameplay replay | Floor and capsule checks, approach waypoints, NPC interaction, and the Survival Skills hunt handoff |
 
 > A Hero's Call is the **primary reference** for the shared subsystems (its code was fully recovered);
 > Swamp **corroborates** the model from native VB6; wall-sonification is **battle-tested in our own
