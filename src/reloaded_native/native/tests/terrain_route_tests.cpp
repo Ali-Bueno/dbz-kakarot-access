@@ -1,0 +1,356 @@
+#include "../terrain_route.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+
+namespace {
+using namespace kakarot;
+using namespace kakarot::native;
+
+void require(bool condition, const char* message)
+{
+    if (!condition) {
+        std::cerr << message << '\n';
+        std::exit(1);
+    }
+}
+
+constexpr ObjectRef world{1, 0x10000, 1, 2, 3};
+constexpr ObjectRef pawn{2, 0x20000, 1, 2, 4};
+constexpr WorldPoint goal{800, 0, 110};
+
+class TerrainFixture final : public TerrainSource {
+public:
+    TerrainSample state{{0, 0, 110}, TerrainMovement::Ground, 40, 100, 45, 0.7, 10, 1};
+    bool available{true};
+    bool no_floor{};
+    bool wall{};
+    bool aircraft_cannot_enter_floor{};
+    bool uneven_floor_at_player{};
+    double floor_contact_offset{};
+    double slope{};
+    unsigned samples{};
+    unsigned traces{};
+    unsigned releases{};
+    bool visible_action{true};
+    std::optional<WorldPoint> approach;
+
+    std::optional<TerrainSample> sample(const ObjectRef&, const ObjectRef&) override
+    {
+        ++samples;
+        return available ? std::optional{state} : std::nullopt;
+    }
+    TerrainHit trace(TerrainProbe kind, const TerrainSample& sample, WorldPoint from, WorldPoint to) override
+    {
+        ++traces;
+        const auto surface = [&](double x) { return slope ? x * slope : x >= 40 ? 30.0 : 0.0; };
+        const double surface_normal = 1 / std::hypot(1.0, slope);
+        if (kind == TerrainProbe::Line) {
+            if (uneven_floor_at_player && from.x == state.position.x && from.y == state.position.y)
+                return {TerrainHitStatus::Clear};
+            const double floor = surface(from.x);
+            if (no_floor || from.z < floor || to.z > floor) return {TerrainHitStatus::Clear};
+            return {TerrainHitStatus::Hit, {from.x, from.y + floor_contact_offset, floor},
+                    {-slope * surface_normal, 0, surface_normal}, from.z - floor};
+        }
+        if (slope) {
+            // The lower sphere is clear only when its perpendicular distance
+            // from the plane is at least its radius.
+            const auto overlaps = [&](WorldPoint position) {
+                return (position.z - surface(position.x) - (sample.half_height - sample.radius)) *
+                    surface_normal < sample.radius - 0.01;
+            };
+            if (overlaps(from) || overlaps(to)) return {TerrainHitStatus::Blocked};
+        }
+        if (aircraft_cannot_enter_floor && to.z < (to.x >= 40 ? 30 : 0) + sample.half_height + 1)
+            return {TerrainHitStatus::Blocked};
+        if (wall && (from.x < 50) != (to.x < 50)) {
+            const double y = from.y + (to.y - from.y) * (50 - from.x) / (to.x - from.x);
+            if (std::abs(y) < 100) return {TerrainHitStatus::Blocked};
+        }
+        return {TerrainHitStatus::Clear};
+    }
+    std::string_view reason() const override { return available ? "" : "fixture unavailable"; }
+    std::optional<WorldPoint> walking_waypoint(const TerrainSample&, WorldPoint) override { return approach; }
+    std::optional<double> actor_radius(const ObjectRef&) override { return 40; }
+    bool interaction_visible(const ObjectRef&, WorldPoint from, WorldPoint to) override
+    {
+        if (wall && (from.x < 50) != (to.x < 50)) {
+            const auto y = std::lerp(from.y, to.y, (50 - from.x) / (to.x - from.x));
+            if (std::abs(y) < 100) return false;
+        }
+        return visible_action;
+    }
+    void release() override { ++releases; }
+};
+
+void bounded_ground_support()
+{
+    TerrainFixture source;
+    source.floor_contact_offset = 0.024;
+    TerrainRoute route(source, 3);
+    const TerrainRequest request{true, world, pawn, 42, goal};
+    auto first = route.update(request);
+    require(first.status == TerrainStatus::Planning && !first.waypoint && first.queries == 3,
+            "the route reported a waypoint before finishing its grounded capsule checks");
+
+    TerrainResult result;
+    for (unsigned i = 0; i < 12; ++i) {
+        const auto before = source.traces;
+        result = route.update(request);
+        require(result.queries == source.traces - before && result.queries <= 3,
+                "a resumed edge exceeded the native query budget");
+        if (result.status == TerrainStatus::Route) break;
+    }
+    require(result.status == TerrainStatus::Route && result.waypoint && !result.around &&
+            result.waypoint->x == 80 && result.waypoint->z == 140,
+            "the planner flattened the supported step or starved its partial trace");
+
+    source.state.position = *result.waypoint;
+    const auto advance = route.update(request);
+    require(advance.status == TerrainStatus::Advance && !advance.waypoint,
+            "a completed local prefix skipped its silent handoff");
+}
+
+void a_walkable_slope_supports_the_whole_capsule()
+{
+    TerrainFixture source;
+    source.slope = 0.46;
+    source.state.radius = 32;
+    source.state.half_height = 60;
+    source.state.floor_clearance = 2.15;
+    source.state.position.z = 28 + 32 * std::hypot(1.0, source.slope) + 2.15;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 86, WorldPoint{2000, 0, 980}};
+    TerrainResult result;
+    for (unsigned i = 0; i < 24; ++i) {
+        result = route.update(request);
+        if (result.waypoint) break;
+    }
+    require(result.waypoint && result.waypoint->x == 64 && result.waypoint->y == 0 &&
+            std::abs(result.waypoint->z - (source.state.position.z + source.slope * 64)) < 0.01,
+            "a path on a walkable slope must clear the terrain under the capsule's rounded base");
+}
+
+void a_native_supported_pose_can_leave_an_uneven_edge()
+{
+    TerrainFixture source;
+    source.uneven_floor_at_player = true;
+    TerrainRoute route(source);
+    const auto result = route.update({true, world, pawn, 87, goal});
+    require(result.waypoint && result.waypoint->x == 80,
+            "the first walking leg starts from native capsule support beside an uneven edge");
+}
+
+void reaching_a_walking_waypoint_does_not_arrive_at_the_objective()
+{
+    TerrainFixture source;
+    source.approach = WorldPoint{0, 60, 110};
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 88, goal};
+    auto result = route.update(request);
+    require(result.waypoint && result.waypoint->x == 0 && result.waypoint->y == 60 && !result.goal_leg_clear,
+            "a checked approach waypoint takes precedence without claiming the objective");
+    source.state.position = *result.waypoint;
+    source.approach.reset();
+    result = route.update(request);
+    require(result.waypoint && result.waypoint->x > 0 && !result.goal_leg_clear,
+            "leaving the approach waypoint rechecks the route to the actual objective");
+}
+
+void flying_detour_and_fallback()
+{
+    TerrainFixture source;
+    source.wall = true;
+    source.state.movement = TerrainMovement::Flying;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 79, goal};
+    TerrainResult result;
+    for (unsigned i = 0; i < 80; ++i) {
+        const auto old = source.traces;
+        result = route.update(request);
+        require(result.queries == source.traces - old && result.queries <= 16,
+                "the bypass search exceeded its configured trace budget");
+        if (result.status == TerrainStatus::Route) break;
+    }
+    require(result.status == TerrainStatus::Route && result.waypoint &&
+            std::abs(result.waypoint->y) >= 100 && result.around,
+            "the route did not use a checked leg around a blocked direct segment");
+
+    source.available = false;
+    const auto traces = source.traces;
+    result = route.update(request);
+    require(result.status == TerrainStatus::Fallback && !result.waypoint &&
+            result.reason == "fixture unavailable" && source.traces == traces,
+            "an unsupported live sample retained its stale bypass waypoint");
+}
+
+void closed_gate_exposes_direct_guidance()
+{
+    TerrainFixture source;
+    TerrainRoute route(source);
+    const TerrainRequest request{false, world, pawn, 42, goal};
+    const auto result = route.update(request);
+    require(result.status == TerrainStatus::Direct && !result.waypoint && !source.samples && !source.traces,
+            "turning route guidance off touched native collision state");
+}
+
+void current_leg_is_revalidated()
+{
+    TerrainFixture source;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 42, goal};
+    require(route.update(request).waypoint.has_value(), "the clear terrain did not produce its direct prefix");
+    source.no_floor = true;
+    const auto blocked = route.update(request);
+    require(blocked.status == TerrainStatus::Fallback && !blocked.waypoint &&
+            blocked.reason == "no floor support" && blocked.queries > 0,
+            "removing floor support left the previous route waypoint in use");
+}
+
+void walking_past_a_short_waypoint_preserves_forward_progress()
+{
+    TerrainFixture source;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 42, goal};
+    const auto first = route.update(request);
+    require(first.waypoint && first.waypoint->x == 80, "the fixture must start with a short forward leg");
+    source.state.position = {150, 0, 140};
+    const auto passed = route.update(request);
+    require(passed.status == TerrainStatus::Advance && !passed.waypoint,
+            "walking straight through the checked leg must advance without a turn back");
+    const auto next = route.update(request);
+    require(next.waypoint && next.waypoint->x > source.state.position.x,
+            "the next leg must be checked from the player's new position");
+}
+
+void grounded_approach_uses_the_correct_floor()
+{
+    TerrainFixture source;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, WorldPoint{60, 0, 30}};
+    auto result = route.update(request);
+    require(result.status == TerrainStatus::Route && result.waypoint &&
+            result.waypoint->z == 140 && result.goal_leg_clear && result.movement == TerrainMovement::Ground,
+            "a supported short leg to a pickup proves arrival geometry at capsule height");
+    request.goal->z = 500;
+    result = route.update(request);
+    require(result.waypoint && !result.goal_leg_clear,
+            "the same map coordinates on a different floor do not prove the final approach");
+}
+
+void flying_approach_to_a_ground_pickup_stops_clear_of_the_floor()
+{
+    TerrainFixture source;
+    source.state.position = {0, 0, 400};
+    source.state.movement = TerrainMovement::Flying;
+    source.aircraft_cannot_enter_floor = true;
+    TerrainRoute route(source);
+    const TerrainRequest request{.enabled = true, .world = world, .pawn = pawn, .target = 43,
+                                  .goal = WorldPoint{60, 0, 30}, .ground_approach = true};
+    const auto result = route.update(request);
+    require(result.status == TerrainStatus::Route && result.waypoint && result.goal_leg_clear &&
+            result.waypoint->x == 60 && result.waypoint->z > 131 && result.waypoint->z < 140,
+            "an airborne approach targets capsule clearance above the pickup's own floor");
+}
+
+void an_npc_route_ends_beside_the_collision_body()
+{
+    TerrainFixture source;
+    source.state.position = {225, 0, 140};
+    TerrainRoute route(source);
+    const TerrainRequest request{.enabled = true, .world = world, .pawn = pawn, .target = 82,
+                                  .goal = WorldPoint{350, 0, 140}, .ground_approach = true,
+                                  .interaction_actor = ObjectRef{3, 0x30000, 1, 2, 82}};
+    auto result = route.update(request);
+    require(result.waypoint && result.waypoint->x == 262 && result.movement == TerrainMovement::Ground &&
+            !result.at_interaction_stop, "the last few steps lead beside the body even inside a capsule radius");
+    source.state.position = *result.waypoint;
+    result = route.update(request);
+    require(result.at_interaction_stop && result.goal_leg_clear,
+            "the verified reachable stop is distinct from a merely checked final waypoint");
+    source.visible_action = false;
+    result = route.update(request);
+    require(!result.at_interaction_stop,
+            "closing the sightline invalidates a previously reached interaction stop");
+}
+
+void walking_approach_uses_the_open_side_of_a_wall()
+{
+    TerrainFixture source;
+    source.wall = true;
+    TerrainRoute route(source);
+    TerrainRequest request{.enabled = true, .world = world, .pawn = pawn, .target = 83,
+                            .goal = WorldPoint{120, 0, 140}, .ground_approach = true,
+                            .interaction_actor = ObjectRef{3, 0x30000, 1, 2, 83}};
+    bool went_around{};
+    for (unsigned i = 0; i < 300; ++i) {
+        request.now += std::chrono::milliseconds(40);
+        const auto result = route.update(request);
+        require(result.queries <= 16, "walking around a wall exceeds the per-update trace budget");
+        if (result.at_interaction_stop) {
+            require(went_around && source.state.position.x > 50,
+                    "the route must finish on the NPC's side of the wall");
+            return;
+        }
+        if (!result.waypoint) continue;
+        source.state.position = *result.waypoint;
+        went_around |= std::abs(result.waypoint->y) >= 100;
+    }
+    require(false, "the walking route did not reach the interaction side");
+}
+
+void distant_walk_can_start_on_a_checked_prefix()
+{
+    TerrainFixture source;
+    source.wall = true;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 84, WorldPoint{20000, 0, 140}};
+    for (unsigned i = 0; i < 80; ++i) {
+        request.now += std::chrono::milliseconds(100);
+        const auto result = route.update(request);
+        require(result.queries <= 16, "the walking survey exceeds the live query budget");
+        if (!result.waypoint) continue;
+        require(ground_distance(source.state.position, *result.waypoint) <= 80.01 && !result.goal_leg_clear,
+                "a coarse corridor must expose only the immediately checked walking step");
+        source.state.position = *result.waypoint;
+        if (source.state.position.x > 50) {
+            require(std::abs(source.state.position.y) >= 100,
+                    "a distant prefix must walk around the wall");
+            return;
+        }
+    }
+    require(false, "distant walking guidance must advance without exploring the entire local horizon");
+}
+
+void unidentified_executables_do_not_invoke_collision()
+{
+    for (const auto edition : {Edition::Original, Edition::Hd}) {
+        Unreal421 engine(0, edition);
+        TerrainRoute route(engine);
+        const auto result = route.update({true, world, pawn, 42, goal});
+        require(result.status == TerrainStatus::Fallback && !result.waypoint && result.queries == 0 &&
+                result.reason.find("executable identity") != std::string_view::npos,
+                "an unidentified edition must stop before any native collision queries");
+    }
+}
+}
+
+int main()
+{
+    bounded_ground_support();
+    a_walkable_slope_supports_the_whole_capsule();
+    a_native_supported_pose_can_leave_an_uneven_edge();
+    reaching_a_walking_waypoint_does_not_arrive_at_the_objective();
+    flying_detour_and_fallback();
+    closed_gate_exposes_direct_guidance();
+    current_leg_is_revalidated();
+    walking_past_a_short_waypoint_preserves_forward_progress();
+    grounded_approach_uses_the_correct_floor();
+    flying_approach_to_a_ground_pickup_stops_clear_of_the_floor();
+    an_npc_route_ends_beside_the_collision_body();
+    walking_approach_uses_the_open_side_of_a_wall();
+    distant_walk_can_start_on_a_checked_prefix();
+    unidentified_executables_do_not_invoke_collision();
+}

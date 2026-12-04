@@ -1,7 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(KakarotCheckedWalking LANGUAGES CXX)
-
-enable_testing()
-add_executable(kakarot_checked_walking_tests terrain_route.cpp terrain_route_tests.cpp)
-target_compile_features(kakarot_checked_walking_tests PRIVATE cxx_std_20)
-add_test(NAME kakarot_checked_walking COMMAND kakarot_checked_walking_tests)

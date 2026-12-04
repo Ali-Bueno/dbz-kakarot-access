@@ -1,86 +1,50 @@
-# KakarotAccess — build, install & test
+# KakarotAccess native build
 
-Accessibility mod for **DRAGON BALL Z KAKAROT** (Unreal Engine 4.21), loaded via **UE4SS**.
+KakarotAccess builds as a Windows x64 C++ mod for Reloaded II. The game viewport hook dispatches readers and guidance. PRISM runs on a worker to keep screen-reader calls off the game thread.
 
-## Architecture
+## Requirements
 
-A thin **in-process Lua C module** (`prism_bridge.dll`) exposes the PRISM screen reader to UE4SS's
-Lua VM; **all accessibility logic lives in Lua** (hot-reloadable, no game restart).
+- Windows x64, PowerShell 7, CMake 3.23 or newer, and Visual Studio Build Tools with the Desktop development with C++ workload.
+- 7-Zip for the pinned Reloaded Shared Hooks archive.
+- DRAGON BALL Z: KAKAROT on Steam. Supply the full path to the supported Original shipping executable. The package derives the HD path in the same installation.
+- Windows x64 PRISM. In the release's `prism-windows-x64.zip`, use `dynamic/release/bin/prism.dll`. The packager verifies the DLL architecture and the exports used by the native reader. [PRISM v0.18.2](https://github.com/ethindp/prism/releases/tag/v0.18.2)
 
-`prism_bridge.dll` statically links **Lua 5.4.4** — the exact version UE4SS v3.0.1 bundles, so the
-`lua_State` ABI matches — and dynamically loads `prism.dll` at runtime (`LoadLibrary`/`GetProcAddress`).
-UE4SS does `require("prism_bridge")`, which calls `luaopen_prism_bridge` with UE4SS's own `lua_State`;
-our statically-linked Lua manipulates that state.
+## Build and verify
 
-> Pattern validated by **AccessForge/SparkingZeroAccess**'s `speech_bridge` and ported here.
-> **No Rust, no RE-UE4SS source build, no UEPseudo, no external process** — just MSVC + the vendored Lua.
+Run the commands from the repository root. Set the example paths for your installation.
 
-## Layout
+```powershell
+cmake -S src/reloaded_native -B dist/reloaded-build -A x64
+cmake --build dist/reloaded-build --config Release
+ctest --test-dir dist/reloaded-build -C Release --output-on-failure
 
-```
-dragon ball kakarot access/            ← this repo
-├── src/prism_bridge/                  ← the Lua C module (built once, rarely changes)
-│   ├── prism_bridge.c                 ← static Lua 5.4.4 + dynamic prism.dll; exposes the prism table
-│   └── build.ps1                      ← compiles lua54.lib + prism_bridge.dll, deploys to the game
-├── src/mem_bridge/                    ← guarded native memory reads (non-reflected members)
-├── src/audio_bridge/                  ← XAudio2 cue player for the navigation radar
-│   ├── audio_bridge.cpp               ← ping (pan/volume/pitch) + arrival cues; sounds from Scripts/sounds/
-│   └── build.ps1                      ← same pattern; deploys audio_bridge.dll
-├── mod/KakarotAccess/Scripts/         ← Lua mod + runtime DLLs (junctioned into the game)
-│   ├── main.lua                       ← entry: F8 speech test, F9 read position, Ctrl+F8 silence
-│   ├── speech.lua                     ← speech sink over the prism_bridge module
-│   ├── prism_bridge.dll               ← built by build.ps1
-│   ├── prism.dll                      ← PRISM runtime (copied by build.ps1; no tolk.dll needed)
-├── libs/lua54/                        ← vendored Lua 5.4.4 source (UE4SS's exact version) + lua54.lib
-├── libs/prism/                        ← PRISM v0.18.2 prebuilt (bin/include/lib); v0.18.0 is the MINIMUM
-└── reference/dbz-kakarot/             ← static recon (UI/text architecture)
+$game = 'C:\SteamLibrary\steamapps\common\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\AT-Win64-Shipping.exe'
+$prism = 'C:\Dependencies\prism\dynamic\release\bin\prism.dll'
+$package = @{
+    OutputPath = 'dist/KakarotAccess'
+    Version = '0.2.0-reloaded.1'
+    GameExecutable = $game
+    PrismDllPath = $prism
+    NativeDllPath = 'dist/reloaded-build/Release/KakarotAccess.Native.dll'
+    AllowDownload = $true
+    Zip = $true
+}
+.\package.ps1 @package
+.\package.ps1 -VerifyPath dist/KakarotAccess -ExpectedGameExecutable $game
+.\src\reloaded_launcher\tests\Invoke-ReloadedLauncherTests.ps1
 ```
 
-## Prerequisites (already set up on this machine)
+The packager builds the launcher and caches pinned dependencies in `%LOCALAPPDATA%\KakarotAccess\BuildCache`. Supply `-DependencyCachePath` to reuse an existing cache. `-Zip` also writes an archive and its SHA-256. The package manifest binds the release to the supplied full executable path.
 
-- **MSVC 2022** with the "Desktop development with C++" workload (the build locates it via `vswhere`).
-- **UE4SS v3.0.1 (zDEV)** installed in `…\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\`.
-- Mod enabled: `…\Win64\Mods\mods.txt` contains `KakarotAccess : 1`.
-- `…\Win64\Mods\KakarotAccess\Scripts` is a **junction** to `mod/KakarotAccess/Scripts` in this repo.
+The launcher tests use fixture executables and a temporary profile pointer. `-LiveGameExecutable` adds a read-only preflight against the provided Steam installation.
 
-> No Rust toolchain is required (the old hybrid plan that built RE-UE4SS via Corrosion was dropped in
-> favor of this self-contained Lua C module).
+| Path | Responsibility |
+| --- | --- |
+| `src/reloaded_native/entry.cpp` | Reloaded entry point, binary identity checks, and viewport dispatch |
+| `src/reloaded_native/native/` | Native menus, dialogue, descriptions, navigation, input, settings, audio, and PRISM |
+| `src/reloaded_native/native/tests/` | Reader, navigation, input, and speech fixtures |
+| `src/reloaded_launcher/` | Native launcher, Steam edition routing, dependency pins, and package fixtures |
+| `mod/KakarotAccess/Resources/` | UTF-8 messages and WAV cues |
+| `package.ps1` | Assemble and verify a native release package |
 
-## Build
-
-```sh
-pwsh -File src\prism_bridge\build.ps1     # screen reader bridge
-pwsh -File src\mem_bridge\build.ps1       # native memory reader
-pwsh -File src\audio_bridge\build.ps1     # navigation radar cue player
-```
-
-`build.ps1` is self-contained:
-1. Compiles the vendored Lua 5.4.4 (`libs/lua54/src`) into `libs/lua54/lua54.lib` (only if missing).
-2. Compiles + links `prism_bridge.dll` against it.
-3. Deploys `prism_bridge.dll` and `prism.dll` into `mod/KakarotAccess/Scripts/` (no `tolk.dll` —
-   NVDA/JAWS/SAPI are inside `prism.dll`, which does not import it)
-   (which is junctioned into the game, so they land in the game automatically).
-
-## Test (with a screen reader running — NVDA/JAWS, or SAPI)
-
-1. Launch the game. The UE4SS console (and `UE4SS.log`) should show the mod load and
-   `prism_bridge loaded, screen reader: <name>`.
-2. **F8** → speaks "Kakarot accessibility online. Screen reader: <name>" — validates the whole
-   PRISM→Lua pipeline.
-3. **F9** → speaks the player's X/Y/Z world position — validates reading live game state.
-4. **Ctrl+F8** → silence.
-
-## Conventions
-
-- **Dumps live with the source.** Discovery dumps (F7 → `discover.lua`) are always written to
-  `mod/KakarotAccess/Scripts/dumps/` as `dump_<time>_<NNN>.txt`. Always call them **dumps** (one
-  consistent name — not "probes"). Only the mod itself runs from the game folder, via the
-  `Scripts` junction; nothing gets copied there by hand.
-- **Screenshots** the user takes of unread screens are always in
-  `C:\Users\ali-b\Pictures\Screenshots` (`Captura de pantalla (N).png`). Pick the most recent by
-  mtime to match the current session's dumps.
-
-## Iterate (no game restart)
-
-Edit `mod/KakarotAccess/Scripts/*.lua`, then press **Ctrl+R** in the UE4SS console to hot-reload.
-Only changes to the **C module** (`prism_bridge.c`) require re-running `build.ps1` + a game restart (rare).
+See [the launcher contract](src/reloaded_launcher/README.md) for the package layout and [the installation section](README.md#installation-and-steam-launch) for Steam Launch Options. Record gameplay and audible speech results with the exact game edition and mod build. [Native conversion status](STATUS.md)

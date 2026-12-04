@@ -1,0 +1,39 @@
+#pragma once
+
+#include "reader.h"
+
+namespace kakarot::native {
+
+class ShellMenus {
+public:
+    Focus pause(const ReadContext& context);
+    Focus memory(const ReadContext& context);
+    Focus loading(const ReadContext& context);
+    Focus dlc(const ReadContext& context);
+    Focus story(const ReadContext& context);
+    Focus quantity(const ReadContext& context);
+    Focus guide(const ReadContext& context, bool repeat);
+    void guide_announced(const Focus& focus);
+    void reset();
+
+private:
+    struct Settled {
+        bool ready(const ObjectRef& owner, const std::string& key);
+        ObjectRef owner;
+        std::string key;
+        unsigned samples{};
+    };
+
+    Settled dlc_;
+    Settled story_;
+    ObjectRef loading_;
+    Clock::time_point loading_at_{};
+    std::string loading_text_;
+    ObjectRef guide_;
+    Clock::time_point guide_at_{};
+    std::string guide_candidate_;
+    std::string guide_spoken_;
+    std::vector<ObjectRef> guide_headers_;
+};
+
+}
