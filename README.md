@@ -11,8 +11,10 @@ changing how the game plays for everyone else.
 > controller, and the game itself plays far better with one. Keyboard shortcuts exist as extra
 > conveniences, but they are **not** a full substitute. Plug in a controller before you play.
 
-> ### Steam Original and HD
-> Choose either supported edition in Steam. Both launch through the same native Reloaded II mod.
+> ### Works with both editions: Original and HD
+> Older versions of the mod only ran on the original edition, so you had to avoid the HD one. That's
+> no longer the case: the mod works with both. When Steam asks which version to play, pick whichever
+> you like.
 
 - **Screen-reader output** via **PRISM** (works with NVDA, JAWS and Windows SAPI).
 - **Braille display support** — every spoken line also goes to a refreshable braille display,
@@ -96,7 +98,9 @@ If the reader is slow to start, the launcher beeps once and keeps waiting; the g
 
 ## Coverage and limitations
 
-The native build includes menu, story, radar, racing, fishing, and audio-description readers. Live verification is tracked by build and game context in [STATUS.md](STATUS.md).
+The game can be played from start to finish: at least one player has already finished the whole
+story with the mod (on the older UE4SS version). The native build includes menu, story, radar,
+racing, fishing, and audio-description readers. Live verification is tracked by build and game context in [STATUS.md](STATUS.md).
 
 The title, save-slot and system menus, the HD transfer dialog, and gameplay guidance use edition-specific bindings. The checked walking replay covered Gohan's Survival Skills marker and the handoff to a live dinosaur in HD. Hunt completion, live NPC interactions, additional side quests, and Dragon Ball pickups require more gameplay verification.
 
@@ -190,7 +194,6 @@ Save `Logs/launcher.log` and `Logs/KakarotAccess.Reloaded.log` from the package.
 ## Links & community
 
 - [Release history](https://github.com/Ali-Bueno/dbz-kakarot-access/releases)
-- **Discord:** https://discord.gg/TDBvUxeRX
 - **Ko-fi (support the mod):** https://ko-fi.com/alibueno
 
 ---
