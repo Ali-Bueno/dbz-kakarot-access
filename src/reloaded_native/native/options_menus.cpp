@@ -316,8 +316,9 @@ Focus OptionsMenus::tips(const ReadContext& context)
     if (front && *front >= 0 && *front < 2) {
         window = windows[static_cast<unsigned>(*front)];
     } else {
+        // HD keeps the back window drawn too, empty: only a titled one counts.
         for (const auto& candidate : windows) {
-            if (!ui.rendered(candidate)) continue;
+            if (!ui.rendered(candidate) || line(ui, candidate, {"TextBox_Title", "Txt_Title"}).empty()) continue;
             if (window) return waiting();
             window = candidate;
         }
@@ -325,9 +326,11 @@ Focus OptionsMenus::tips(const ReadContext& context)
     if (!ui.rendered(window)) return waiting();
 
     Focus focus{host};
-    focus.screen = line(ui, window, {"TextBox_Title"});
-    const auto subtitle = line(ui, window, {"TextBox_SubTitle"});
-    auto page = line(ui, window, {"TextBox_Page"});
+    // The HD title-screen notices name their texts by the Blueprint widget
+    // names only (Txt_Title, Txt_Subtitle, Txt_Detail00).
+    focus.screen = line(ui, window, {"TextBox_Title", "Txt_Title"});
+    const auto subtitle = line(ui, window, {"TextBox_SubTitle", "Txt_Subtitle"});
+    auto page = line(ui, window, {"TextBox_Page", "Txt_Page"});
     if (!ui.hd() && !page.empty()) {
         if (const auto current = ui.raw<std::int32_t>(host, 0x424)) {
             const auto end = page.data() + page.size();
@@ -364,6 +367,10 @@ Focus OptionsMenus::tips(const ReadContext& context)
             if (!painted_child(ui, window, {canvas})) continue;
             focus.detail = line(ui, window, {member});
             break;
+        }
+        if (focus.detail.empty()) {
+            for (const auto member : {"Txt_Detail00", "Txt_Detail01", "Txt_Detail02", "Txt_Detail03"})
+                focus.detail = phrase({focus.detail, line(ui, window, {member})});
         }
     }
     if (focus.screen.empty() && focus.item.empty() && focus.detail.empty()) return waiting();

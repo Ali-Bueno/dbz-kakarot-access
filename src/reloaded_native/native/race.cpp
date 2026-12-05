@@ -182,7 +182,8 @@ bool RaceGuidance::owns_audio(GuidanceTime now) const noexcept
     return seen_hud_ && now - *seen_hud_ < hud_grace;
 }
 
-const RaceRing* RaceGuidance::select_ring(const RaceObservation& input, WorldPoint player, WorldPoint checkpoint)
+const RaceRing* RaceGuidance::select_ring(const RaceObservation& input, WorldPoint player, WorldPoint checkpoint,
+                                          std::optional<PlanarHeading> moving)
 {
     const auto checkpoint_distance = ground_distance(player, checkpoint);
     const auto budget = std::max(detour_minimum, checkpoint_distance * 0.25);
@@ -199,6 +200,12 @@ const RaceRing* RaceGuidance::select_ring(const RaceObservation& input, WorldPoi
         }
         if (lift(ring) > ground_jump_max || checkpoint_distance < 1.0) continue;
         const auto range = distance(player, ring.position);
+        // A booster the racer is passing beside at speed is missed: steering
+        // back for it costs a loop, which is more than the boost gives.
+        if (moving && range <= ring_hold && relative_direction(player, ring.position, moving).forward < 0.2f) {
+            if (used_rings_.size() < max_landmarks) used_rings_.push_back(ring.identity);
+            continue;
+        }
         if (ring.identity == locked_ring_ && range <= ring_hold) locked = &ring;
         const auto allowance = ring.identity == locked_ring_ ? 1.5 * budget : budget;
         if (range <= best_distance && (!best || range < best_distance) &&
@@ -313,6 +320,7 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
     if (!guidance_checkpoint_ || distance(*guidance_checkpoint_, checkpoint) > 100.0) {
         guidance_checkpoint_ = checkpoint;
         booster_said_ = stop_said_ = jump_said_ = false;
+        brake_at_.reset();
         progress_best_.reset();
         progress_at_.reset();
     }
@@ -371,12 +379,19 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
     // must not depend on a perfect route. Only while the player is pushing the
     // stick: a racer who has let go is not trying to move.
     bool recover{};
+    // Near the end of a leg the route hands over to the checkpoint itself, so
+    // the robot can still be stuck under it: recovery covers the whole race.
+    // Only on a surveyed leg: elsewhere there is no route to put the robot back on.
+    const bool surveyed = input.robot &&
+        std::any_of(input.surveyed_course.begin(), input.surveyed_course.end(), [checkpoint](const RaceLeg& leg) {
+            return ground_distance(leg.checkpoint, checkpoint) <= 1500.0 && std::abs(leg.checkpoint.z - checkpoint.z) <= 1500.0;
+        });
     const auto moved_at_least = immobile_origin_ ? ground_distance(*immobile_origin_, player) : 0.0;
     if (!immobile_at_ || moved_at_least > 150.0) {
         if (moved_at_least > 600.0) stuck_prompts_ = 0;
         immobile_origin_ = player;
         immobile_at_ = input.now;
-    } else if (course && input.robot && input.stick_pushed && !stopping && stuck_prompts_ >= 1 &&
+    } else if (surveyed && input.stick_pushed && !stopping && stuck_prompts_ >= 1 &&
                input.now - *immobile_at_ >= 2000ms) {
         recover = true;
     } else if (robot && input.stick_pushed && !stopping && stuck_prompts_ < 3 &&
@@ -386,22 +401,31 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
         say(RaceNotice::Jump);
     }
 
-    if (course && input.robot) {
-        if (!progress_at_ || !progress_best_ || course->remaining < *progress_best_ - 1000.0) {
-            progress_best_ = course->remaining;
+    if (surveyed) {
+        const auto left = course ? course->remaining : range;
+        if (!progress_at_ || !progress_best_ || left < *progress_best_ - 1000.0) {
+            progress_best_ = left;
             progress_at_ = input.now;
         }
         // Standing still under a booster is the instruction there, not a lack of progress.
-        const auto patience = course->launch_ahead || course->launch_here ? 25000ms : 8000ms;
+        const auto patience = course && (course->launch_ahead || course->launch_here) ? 25000ms : 8000ms;
         if (input.stick_pushed && input.now - *progress_at_ >= patience) recover = true;
     } else {
         progress_best_.reset();
         progress_at_.reset();
     }
-    if (recover && course) {
-        RaceRecovery recovery{course->ahead, course->ahead_yaw_degrees};
+    // A fall well below the route (off the rock arch) cannot be climbed back:
+    // the robot jumps 15 m in open air and less against a wall.
+    if (course && input.robot && player.z < course->point.z - 2000.0) {
+        if (!below_at_) below_at_ = input.now;
+        if (input.now - *below_at_ >= 1500ms) recover = true;
+    } else {
+        below_at_.reset();
+    }
+    if (recover && surveyed) {
+        RaceRecovery recovery{course ? course->ahead : checkpoint, course ? course->ahead_yaw_degrees : 0.0};
         // That close to the end of the leg: onto the checkpoint itself, which counts it.
-        if (course->remaining <= 3500.0 && !course->launch_ahead) {
+        if (!course || (course->remaining <= 3500.0 && !course->launch_ahead)) {
             recovery.position = {checkpoint.x, checkpoint.y, checkpoint.z - 100.0};
             recovery.yaw_degrees = std::atan2(checkpoint.y - player.y, checkpoint.x - player.x) * 180.0 / 3.14159265358979323846;
         }
@@ -410,9 +434,12 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
         immobile_origin_ = player;
         immobile_at_ = progress_at_ = input.now;
         progress_best_.reset();
+        below_at_.reset();
     }
 
-    const auto* boost = select_ring(input, player, checkpoint);
+    // Only the car is judged by its travel: the robot can turn on the spot.
+    const auto moving = !course && speed_ && *speed_ >= 1500.0 ? heading : std::nullopt;
+    const auto* boost = select_ring(input, player, checkpoint, moving);
     previous_position_ = player;
     position_at_ = input.now;
     const auto* main_boost = course ? nullptr : boost;
@@ -439,6 +466,17 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
         aim = waypoint->position;
     }
     const auto direction = relative_direction(player, aim, heading);
+    out.aim = RaceAim{course ? RaceTarget::Route : main_boost ? RaceTarget::Booster :
+                      waypoint ? RaceTarget::Arrow : RaceTarget::Checkpoint,
+                      aim, player, main_id, direction.pan, direction.forward};
+    // A car too fast for the turn circles a close checkpoint without passing
+    // through it; slowing down is what closes the turn.
+    if (!course && !input.robot && !main_boost && !waypoint && speed_ && *speed_ >= 3000.0 &&
+        ground_distance(player, checkpoint) <= 8000.0 && direction.known && direction.forward < 0.5f &&
+        due(input.now, brake_at_, 6000.0)) {
+        brake_at_ = input.now;
+        say(RaceNotice::Brake);
+    }
     const auto cadence = main_boost ? ring_cadence(cue_distance) : beacon_cadence(cue_distance);
     const auto obstacle_valid = input.obstacle && std::isfinite(input.obstacle->pan) &&
                                 std::isfinite(input.obstacle->distance) && input.obstacle->distance > 0;

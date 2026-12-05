@@ -440,13 +440,33 @@ Focus EntryMenus::choice_list(const ReadContext& context)
         // window also hosts plain Yes/No prompts, which the dialog reader speaks.
         ObjectRef selected;
         bool ambiguous = false;
+        std::string listed;
         for (const auto& row : ui.children(host, "WL_ItemPlateCtn")) {
-            if (!ui.rendered(row) || ui.kind(row) != "Xcmn_Win01_List_C" ||
-                !ui.rendered(ui.child(row, "Img_Xwin01_List"))) continue;
+            if (!ui.rendered(row) || ui.kind(row) != "Xcmn_Win01_List_C") continue;
+            // Pooled spare rows stay drawn, highlight plate included, with no label.
+            const auto label = visible_line(ui, row, "Txt_Item");
+            if (label.empty()) continue;
+            const auto line = phrase({label, visible_line(ui, row, "Txt_Num")});
+            listed = listed.empty() ? line : listed + ". " + line;
+            if (!ui.rendered(ui.child(row, "Img_Xwin01_List"))) continue;
             ambiguous = static_cast<bool>(selected);
             if (ambiguous) break;
             selected = row;
         }
+        // Rows and no highlight: a reward sheet ("Recompensas por completar:
+        // Be-vida, 3"). Its rows appear one by one, and a selectable list
+        // draws its highlight within a frame or two, so read it once it has
+        // stayed the same for a moment.
+        if (!selected && !listed.empty()) {
+            if (passive_list_ != host || passive_text_ != listed) {
+                passive_list_ = host;
+                passive_text_ = listed;
+                passive_since_ = context.now;
+            }
+            if (context.now - passive_since_ < std::chrono::milliseconds(400)) return {};
+            return {host, rendered_line(ui, host, "Txt_Title"), std::move(listed), {}, {}, {}, "sheet"};
+        }
+        if (passive_list_ == host) passive_list_ = {};
         if (!selected || ambiguous) continue;
         auto item = visible_line(ui, selected, "Txt_Item");
         if (item.empty()) continue;
@@ -463,6 +483,7 @@ Focus EntryMenus::choice_list(const ReadContext& context)
         return {host, std::move(title), std::move(item), visible_line(ui, selected, "Txt_Num"),
                 std::move(help), {}, std::to_string(selected.generation)};
     }
+    passive_list_ = {};
     return {};
 }
 

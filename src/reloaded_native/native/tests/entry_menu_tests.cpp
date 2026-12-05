@@ -326,6 +326,24 @@ void difficulty_reads_the_owned_choice_and_description(const Language& language)
             "the difficulty picker reads the live option description");
     ui.node(highlight).slate = std::uint8_t{1};
     require(!reader.choice_list(context).owner, "an unrelated reward row cannot establish a selection");
+
+    // A reward sheet in the same kind of window: rows and no highlight.
+    FixtureUi sheet_ui;
+    const auto sheet = sheet_ui.add("Xcmn_Win01_C");
+    sheet_ui.attach(sheet, "Txt_Title", "Completion rewards");
+    const auto reward = sheet_ui.add("Xcmn_Win01_List_C");
+    sheet_ui.attach(reward, "Txt_Item", "Be-vida");
+    sheet_ui.attach(reward, "Txt_Num", "3");
+    const auto spare = sheet_ui.add("Xcmn_Win01_List_C");
+    sheet_ui.attach(spare, "Img_Xwin01_List");
+    sheet_ui.node(sheet).arrays["WL_ItemPlateCtn"] = {reward, spare, spare};
+    EntryMenus sheet_reader;
+    ReadContext later{sheet_ui, language, {}};
+    require(!sheet_reader.choice_list(later).owner, "a list without a highlight waits before it is read as a sheet");
+    later.now += std::chrono::milliseconds(500);
+    focus = sheet_reader.choice_list(later);
+    require(focus.owner == sheet && focus.screen == "Completion rewards" && focus.item == "Be-vida, 3",
+            "a reward sheet in a list window reads its title and rows");
 }
 
 void notice_yields_after_an_accepted_utterance(const Language& language)

@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cmath>
+#include <cstdio>
 
 namespace kakarot::native {
 namespace {
@@ -174,6 +175,24 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
             {context.now, context.gameplay, context.transition, muted, settings_.autotrack_enabled(), stick,
              quest_.requirements()});
         if (guidance.field.silence || guidance.race.silence) audio_.stop();
+        if (const auto& aim = guidance.race.aim) {
+            const float from[3]{float(aim->from.x), float(aim->from.y), float(aim->from.z)};
+            const float point[3]{float(aim->point.x), float(aim->point.y), float(aim->point.z)};
+            publish_test_aim(static_cast<std::uint32_t>(aim->target) + 1, aim->pan, aim->forward, from, point);
+            const bool moved = !race_aim_ || ground_distance(race_aim_->point, aim->point) > 3000.0;
+            if (!race_aim_ || race_aim_->target != aim->target || race_aim_->ring != aim->ring ||
+                (aim->target != RaceTarget::Route && moved)) {
+                constexpr const char* names[]{"checkpoint", "booster", "arrow", "route"};
+                char line[200];
+                std::snprintf(line, sizeof line, "[KakarotAccess.Reloaded] race aim -> %s at %.0f,%.0f,%.0f (%.0f m)",
+                              names[static_cast<int>(aim->target)], aim->point.x, aim->point.y, aim->point.z,
+                              distance(aim->from, aim->point) / 100.0);
+                log(line);
+            }
+            race_aim_ = aim;
+        } else {
+            race_aim_.reset();
+        }
         if (!muted && !navigation_.picker_open()) {
             if (guidance.field.cue) play_cue(*guidance.field.cue);
             if (guidance.race.cue) play_cue(*guidance.race.cue);
@@ -227,6 +246,7 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                         }
                         break;
                     case RaceNotice::Booster: text = language_.text("race_booster"); break;
+                    case RaceNotice::Brake: text = language_.text("race_brake"); break;
                     case RaceNotice::Stop: text = language_.text("race_stop"); break;
                     case RaceNotice::Jump: text = language_.text("race_jump"); break;
                     case RaceNotice::Recovered: text = language_.text("race_recover"); break;

@@ -37,6 +37,11 @@ private:
     std::string agreement_page_text_;
 
     ObjectRef dialog_owner_;
+    // A list window with no highlighted row (a reward sheet) is read as a
+    // passive notice once it has stayed that way briefly.
+    ObjectRef passive_list_;
+    std::string passive_text_;
+    Clock::time_point passive_since_{};
     std::optional<Clock::time_point> dialog_absent_;
     std::unordered_set<std::string> notice_lines_;
     std::vector<std::string> pending_notice_lines_;

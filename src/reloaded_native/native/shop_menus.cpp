@@ -509,6 +509,63 @@ Focus ShopMenus::minigame_rewards(const ReadContext& context)
         if (!rows.empty()) rows += ". ";
         rows += phrase({condition, reward});
     }
+    // After a race the same sheet shows the ranking: ten Mgame_Bar01_C rows
+    // (rank, name, time) drawn from a list, not from the sheet's own tree.
+    // The racer's row draws its highlighted copy (Txt_Name01) instead of the
+    // plain name; failing that, it holds the time the result sheet just showed.
+    if (rows.empty()) {
+        struct Rank { int place; std::string name, time; bool own{}; };
+        std::vector<Rank> ranks;
+        const auto bars = ui.instances("Mgame_Bar01_C");
+        for (const auto& bar : bars) {
+            if (!ui.rendered(bar)) continue;
+            const auto place = widget_text(ui, bar, "Txt_Rank");
+            Rank rank{0, widget_text(ui, bar, "Txt_Name"), widget_text(ui, bar, "Txt_Pt")};
+            if (rank.name.empty()) {
+                rank.name = widget_text(ui, bar, "Txt_Name01");
+                rank.time = widget_text(ui, bar, "Txt_Pt01");
+                rank.own = !rank.name.empty();
+            }
+            for (const char digit : place)
+                if (digit >= '0' && digit <= '9' && rank.place < 1000) rank.place = rank.place * 10 + (digit - '0');
+            if (rank.place && !rank.name.empty()) ranks.push_back(std::move(rank));
+        }
+        std::sort(ranks.begin(), ranks.end(), [](const Rank& a, const Rank& b) { return a.place < b.place; });
+        // The rows slide in one by one: wait for the whole table, 1 to N.
+        if (!ranks.empty() && (ranks.size() != bars.size() || ranks.front().place != 1 ||
+                               ranks.back().place != static_cast<int>(ranks.size())))
+            return Focus{host, widget_text(ui, host, "Txt_Cap00")};
+        std::string own_time;
+        for (const auto& result : ui.instances("Mgame_Result_C")) {
+            // The result sheet is already hidden here, so its text is read unrendered.
+            own_time = speak_text(ui.text(ui.child(ui.child(result, "Txt_Num_Record"), "mainTxt")));
+            if (!own_time.empty()) break;
+        }
+        auto own = std::find_if(ranks.begin(), ranks.end(), [](const Rank& rank) { return rank.own; });
+        if (own == ranks.end())
+            own = std::find_if(ranks.begin(), ranks.end(),
+                               [&](const Rank& rank) { return !own_time.empty() && rank.time == own_time; });
+        const auto line = [](const Rank& rank) { return phrase({std::to_string(rank.place), rank.name, rank.time}); };
+        if (own != ranks.end()) {
+            std::string ahead;
+            if (own != ranks.begin()) ahead = line(*std::prev(own));
+            if (own - ranks.begin() > 1) ahead = line(ranks.front()) + ". " + ahead;
+            // "9 of 10, Goku, 1'28.828", then the times to beat.
+            const auto place = format(context.language.text("race_count"),
+                                      {std::to_string(own->place), std::to_string(ranks.size())});
+            return Focus{host, widget_text(ui, host, "Txt_Cap00"), phrase({place, own->name, own->time}),
+                         {}, ahead, {}, own_time};
+        }
+        // Slower than the whole table: the racer is not listed.
+        if (!ranks.empty() && !own_time.empty())
+            return Focus{host, widget_text(ui, host, "Txt_Cap00"),
+                         format(context.language.text("race_unranked"), {own_time}), {},
+                         line(ranks.front()) + ". " + line(ranks.back()), {}, own_time};
+        for (const auto& rank : ranks) {
+            if (!rows.empty()) rows += ". ";
+            rows += line(rank);
+        }
+    }
     // Known gap: the condition and reward lines paint through a path no text
     // getter reaches, so an unreadable page still announces itself and its page.
     const auto page = widget_text(ui, host, "Txt_Page");

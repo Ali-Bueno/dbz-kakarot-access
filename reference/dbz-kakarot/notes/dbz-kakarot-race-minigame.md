@@ -421,3 +421,36 @@ and only boosters still takeable should sound. Coded, tests pass, not yet run in
 **Next:** add `"boost"` support to `make_course_data.py`, build leg 4 as CP3 -> run-up -> pad 10
 ("boost", heading CP4) -> CP4, run it once with `autodrive stick`, ship if it beats walking; check
 the `taken` log in a player run; tune RECOVER_D / PROG_S from feedback; map the result headline.
+
+## Native port, 2026-12-05: beacon-only autopilot runs
+
+**Harness.** With `KAKAROT_TEST_PAD=1` the native reader writes the race aim into the test pad
+section (`Local\KakarotAccessTestPad`, after the 20-byte pad: sequence, target, pan, forward,
+racer x/y/z, aim x/y/z). `tools/reloaded-test/autodrive.ps1` reads it and drives: car = steer
+`pan * 1.6` + RT, brake when the aim is within 100 m and more than ~50 degrees off; robot = stick
+toward the aim, release on "Para", A on "Salta" (read from the speech transcript). The game only
+takes pad input while its window is focused. Log line per aim change: `race aim -> <checkpoint|
+booster|arrow|route> at x,y,z (N m)`.
+
+**Hover car (Area03 town receptionist, 10 checkpoints, 1'27-1'30 after the fixes).**
+- A booster passed 20-30 m to the side stayed the target, so the car looped back (7 s lost at CP3).
+  Now a booster within 40 m and less than ~80 degrees from straight ahead of the travel direction
+  (forward < 0.2) at over 15 m/s is marked missed.
+- The car circles a close checkpoint at full throttle without passing through (one run timed out
+  orbiting CP3 at 40-90 m). "Frena" (`race_brake`) is said when the checkpoint is within 80 m and
+  more than 60 degrees off at over 30 m/s, at most every 6 s.
+- ~12 boosters are taken per run on the 25 % detour budget; no further tuning needed for time.
+
+**Robot (Area03, 5 checkpoints, ~2'00; the tenth place is 2'00.5).** Falls off the rock arch on
+leg 3 are the main loss. A fall more than 20 m below the route's aim point now recovers after
+1.5 s. Near a leg's end the route hands over to the checkpoint (`remaining < lookahead`), which
+used to disable recovery; recovery now covers any surveyed leg and, without a route, goes onto
+the checkpoint. Unsurveyed legs (other areas) are never moved.
+
+**Ranking (`Mgame_Win00_C`, `Txt_Cap00` = "Clasificación").** Ten `Mgame_Bar01_C` rows
+(`Txt_Rank`, `Txt_Name`, `Txt_Pt`), drawn from a list outside the sheet's tree and sliding in one
+by one. The racer's row hides `Txt_Name`/`Txt_Pt` and draws the highlighted `Txt_Name01`/`Txt_Pt01`;
+the fallback is the time on `Mgame_Result_C.Txt_Num_Record` (already hidden: read unrendered).
+**Completion rewards** reuse `Xcmn_Win01_C` with `Xcmn_Win01_List_C` rows and no highlight; three
+pooled spare rows stay drawn with the highlight plate and no label, which used to look like an
+ambiguous selection.

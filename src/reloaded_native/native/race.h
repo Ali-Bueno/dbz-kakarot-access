@@ -99,11 +99,21 @@ std::optional<RaceCount> race_checkpoint_count(std::string_view shown) noexcept;
 std::optional<unsigned> race_timer_seconds(std::string_view shown) noexcept;
 std::vector<RaceWaypoint> group_race_arrows(std::span<const RaceWaypoint> visible_arrows);
 
-enum class RaceNotice { Checkpoint, CheckpointChanged, LowTime, Booster, Stop, Jump, Recovered };
+enum class RaceNotice { Checkpoint, CheckpointChanged, LowTime, Booster, Stop, Jump, Recovered, Brake };
 
 struct RaceRecovery {
     WorldPoint position;
     double yaw_degrees{};
+};
+
+enum class RaceTarget { Checkpoint, Booster, Arrow, Route };
+
+// Where the guidance points this tick, for the log and the test driver.
+struct RaceAim {
+    RaceTarget target{};
+    WorldPoint point, from;
+    std::uint64_t ring{};
+    float pan{}, forward{};
 };
 
 struct RaceResponse {
@@ -114,6 +124,7 @@ struct RaceResponse {
     // Set when the racer should be moved back onto the route; the caller
     // performs the move and adds RaceNotice::Recovered only if it worked.
     std::optional<RaceRecovery> recover;
+    std::optional<RaceAim> aim;
     std::array<RaceNotice, 8> notices{};
     unsigned notice_count{};
 
@@ -131,8 +142,8 @@ public:
     void reset() noexcept;
 
 private:
-    const RaceRing* select_ring(const RaceObservation& input, WorldPoint player,
-                                WorldPoint checkpoint);
+    const RaceRing* select_ring(const RaceObservation& input, WorldPoint player, WorldPoint checkpoint,
+                                std::optional<PlanarHeading> moving);
     std::optional<RaceObstacle> closest_ring(std::span<const RaceRing> rings, WorldPoint player,
                                              std::optional<PlanarHeading> heading) const;
     const RaceWaypoint* select_waypoint(std::span<const RaceWaypoint> waypoints, WorldPoint player,
@@ -140,7 +151,7 @@ private:
 
     RacePath path_;
     std::optional<GuidanceTime> seen_hud_, primary_at_, ring_at_, obstacle_at_, secondary_at_;
-    std::optional<GuidanceTime> position_at_, timer_at_, immobile_at_, progress_at_;
+    std::optional<GuidanceTime> position_at_, timer_at_, immobile_at_, progress_at_, brake_at_, below_at_;
     std::optional<double> progress_best_;
     std::optional<WorldPoint> previous_position_, motion_origin_, immobile_origin_;
     std::optional<WorldPoint> guidance_checkpoint_;

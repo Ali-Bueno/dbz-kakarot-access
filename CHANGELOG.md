@@ -25,6 +25,10 @@
 - **Field controls** (the controls panel the game shows after loading, landing or taking off) are read once per session per layout instead of on every load. **F1** still repeats them.
 - **Action prompts** ("Talk", "Examine") are read when they appear. They can be turned off in the config menu (`action_prompts`).
 - The card game's title and its Yes/No prompts, the race receptionist's reward list and the minigame reward sheet are read.
+- **Hover car race**: the beacon no longer turns you back for a booster you passed beside, which cost a full loop. "Brake" is said when the next checkpoint is close and well to the side at speed, since circling it at full throttle never closes the turn. A beacon-only test run went from 1'41 to 1'27.
+- **Robot race**: a fall well below the route (off the rock arch) puts the robot back at once, and a robot stuck under the last checkpoint of a leg is put back too. Three beacon-only test runs finished (2'01, 2'00, 1'59).
+- **Race ranking**: after a race your place, name and time are read ("9 of 10, Goku, 1'27.975"), then the first place and the time just above yours; slower than the table, "Not in the ranking" with your time. The completion reward sheet ("Completion rewards: Cura-Cola, 3. D Medal, 2") is read once all its rows are in.
+- **HD**: the title-screen notices (such as the DRAGON BALL CARD WARRIORS notice) are read.
 - All 13 languages now carry every phrase: the new strings and the radar and route phrases that only existed in English and Spanish. In Japanese and Chinese, HP and Ki use the game's own terms.
 
 **Third player report of November 19.** Far tracking, drones and patrol hordes (listed as enemy

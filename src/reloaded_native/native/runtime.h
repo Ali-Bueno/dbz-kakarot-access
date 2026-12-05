@@ -135,6 +135,7 @@ private:
     bool controls_auto_{true};
     bool repeat_guide_{};
     bool world_muted_{};
+    std::optional<RaceAim> race_aim_;
     bool tone_live_{};
     std::uint16_t pad_pressed_{};
     std::uint16_t pad_released_{};

@@ -47,6 +47,11 @@ private:
     bool foreground_{};
 };
 
+// Unattended testing only (KAKAROT_TEST_PAD=1): tells the test driver where the
+// race guidance points. Does nothing in a normal session.
+void publish_test_aim(std::uint32_t target, float pan, float forward, const float (&position)[3],
+                      const float (&point)[3]) noexcept;
+
 namespace input_detail {
 
 struct PadFrame {

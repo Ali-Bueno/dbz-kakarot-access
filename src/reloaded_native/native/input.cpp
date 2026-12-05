@@ -216,6 +216,11 @@ struct TestPad {
     std::uint32_t magic;   // 'KPAD' once the driver has written a state
     std::uint32_t packet;
     XINPUT_GAMEPAD pad;
+    // Written by the mod for the driver: what the race guidance points at.
+    std::uint32_t aim_sequence;
+    std::uint32_t aim_target;  // 0 none, else RaceTarget + 1
+    float aim_pan, aim_forward;
+    float position[3], point[3];
 };
 
 TestPad* test_pad() noexcept
@@ -231,6 +236,26 @@ TestPad* test_pad() noexcept
     }();
     return view;
 }
+
+}
+
+void publish_test_aim(std::uint32_t target, float pan, float forward, const float (&position)[3],
+                      const float (&point)[3]) noexcept
+{
+    auto* pad = test_pad();
+    if (!pad) return;
+    pad->aim_target = target;
+    pad->aim_pan = pan;
+    pad->aim_forward = forward;
+    for (int i = 0; i < 3; ++i) {
+        pad->position[i] = position[i];
+        pad->point[i] = point[i];
+    }
+    MemoryBarrier();
+    ++pad->aim_sequence;
+}
+
+namespace {
 
 DWORD read_pad_source(ReadPad real, DWORD index, XINPUT_STATE* state) noexcept
 {

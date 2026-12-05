@@ -235,6 +235,88 @@ void secondary_cues_fit_between_beacons()
            "nearby obstacles and visible boosts take turns while keeping the beacon's full cadence");
 }
 
+void fallen_robot_is_put_back_at_once()
+{
+    // The route runs along a deck 30 m up; the robot walks below it.
+    constexpr std::array points{RacePathPoint{{0, 0, 3000}}, RacePathPoint{{10000, 0, 3000}},
+                                RacePathPoint{{20000, 0, 3000}}};
+    const std::array legs{RaceLeg{{20000, 0, 3000}, points}};
+    RaceGuidance guide;
+    RaceObservation input{.rendered_hud = true, .checkpoint = legs[0].checkpoint, .camera = heading_from_yaw(0),
+                          .stick_pushed = true, .surveyed_course = legs};
+    std::optional<RaceRecovery> recovered;
+    GuidanceTime at{};
+    for (int tick = 0; tick < 60 && !recovered; ++tick, input.now += 100ms) {
+        // Still walking, so neither the stuck nor the no-progress rule applies yet.
+        const WorldPoint player{1000.0 + 300.0 * tick, 0, 0};
+        input.player = player;
+        input.robot = RaceBody{player, heading_from_yaw(0)};
+        recovered = guide.update(input).recover;
+        at = input.now;
+    }
+    expect(recovered && near(recovered->position.z, 3000) && at <= GuidanceTime{} + 2s,
+           "a robot that fell well below the route is put back on it within two seconds");
+
+    // At the very end of a leg the route gives way to the checkpoint; a robot
+    // stuck under it is still put back, onto the checkpoint.
+    RaceGuidance end;
+    input = {.rendered_hud = true, .checkpoint = legs[0].checkpoint,
+             .player = WorldPoint{19500, 1000, 0}, .robot = RaceBody{{19500, 1000, 0}, heading_from_yaw(0)},
+             .camera = heading_from_yaw(0), .stick_pushed = true, .surveyed_course = legs};
+    recovered.reset();
+    for (int tick = 0; tick < 120 && !recovered; ++tick, input.now += 100ms) recovered = end.update(input).recover;
+    expect(recovered && near(recovered->position.x, 20000), "a robot stuck under the last checkpoint is moved onto it");
+
+    // A robot race with no survey for this leg is never moved.
+    RaceGuidance unknown;
+    input.checkpoint = WorldPoint{90000, 0, 0};
+    recovered.reset();
+    for (int tick = 0; tick < 120 && !recovered; ++tick, input.now += 100ms) recovered = unknown.update(input).recover;
+    expect(!recovered, "an unsurveyed leg never moves the robot");
+}
+
+void car_does_not_turn_back_for_a_missed_booster()
+{
+    // Driving north at 80 m/s; the booster is on the way to a checkpoint to
+    // the west, but the car passes it 25 meters to its side.
+    RaceGuidance guide;
+    const std::array rings{RaceRing{7, {-2500, 0, 0}}};
+    RaceObservation input{.rendered_hud = true, .checkpoint = WorldPoint{-20000, 5000, 0},
+                          .visible_rings = rings};
+    std::optional<RaceAim> early, late;
+    for (int tick = 0; tick <= 6; ++tick, input.now += 100ms) {
+        input.player = WorldPoint{0, -4800.0 + 800.0 * tick, 0};
+        const auto frame = guide.update(input);
+        if (tick == 2) early = frame.aim;
+        late = frame.aim;
+    }
+    expect(early && early->target == RaceTarget::Booster && early->ring == 7, "the booster ahead is guided to");
+    expect(late && late->target == RaceTarget::Checkpoint, "a booster passed at the side is dropped for the checkpoint");
+    for (int tick = 0; tick < 5; ++tick, input.now += 100ms) late = guide.update(input).aim;
+    expect(late && late->target == RaceTarget::Checkpoint, "the missed booster does not come back when the car slows");
+}
+
+void fast_car_is_told_to_brake_for_a_close_turn()
+{
+    RaceGuidance guide;
+    RaceObservation input{.rendered_hud = true, .checkpoint = WorldPoint{-5000, 0, 0}};
+    unsigned brakes{};
+    for (int tick = 0; tick <= 20; ++tick, input.now += 100ms) {
+        input.player = WorldPoint{0, -1000.0 + 600.0 * (tick % 4), 0};
+        const auto frame = guide.update(input);
+        for (const auto notice : frame.speech()) brakes += notice == RaceNotice::Brake;
+    }
+    expect(brakes == 1, "a checkpoint 50 meters to the side at speed asks for the brake once");
+
+    RaceGuidance straight;
+    input = {.rendered_hud = true, .checkpoint = WorldPoint{0, 7000, 0}};
+    for (int tick = 0; tick <= 8; ++tick, input.now += 100ms) {
+        input.player = WorldPoint{0, -2000.0 + 600.0 * tick, 0};
+        for (const auto notice : straight.update(input).speech())
+            expect(notice != RaceNotice::Brake, "a checkpoint straight ahead needs no brake");
+    }
+}
+
 void surveyed_path_stops_at_a_launch()
 {
     constexpr std::array points{RacePathPoint{{0, 0, 0}}, RacePathPoint{{2500, 0, 0}},
@@ -298,6 +380,9 @@ int main()
         secondary_cues_fit_between_beacons();
         surveyed_path_stops_at_a_launch();
         stuck_robot_is_put_back_on_the_route();
+        car_does_not_turn_back_for_a_missed_booster();
+        fallen_robot_is_put_back_at_once();
+        fast_car_is_told_to_brake_for_a_close_turn();
         std::cout << "Field and race guidance fixtures passed.\n";
         return 0;
     } catch (const std::exception& error) {
