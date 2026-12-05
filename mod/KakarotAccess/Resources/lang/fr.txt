@@ -499,6 +499,7 @@ nav_checked_route_orbs = Guidage par itinéraire vérifié avec détours pour le
 nav_checked_route_planning = Vérification d'un itinéraire
 nav_checked_route_unavailable = Impossible de vérifier un itinéraire dégagé ; direction droit vers la cible
 nav_checked_walk_unavailable = Impossible de vérifier un itinéraire à pied ; direction droit vers la cible
+nav_stuck = Bloqué. Essaie de sauter ou de voler par-dessus
 nav_flight_climb = Monte de %d mètres
 nav_flight_descend = Descends de %d mètres
 nav_flight_hold = Garde l'altitude

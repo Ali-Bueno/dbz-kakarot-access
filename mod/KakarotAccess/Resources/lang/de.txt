@@ -499,6 +499,7 @@ nav_checked_route_orbs = Geprüfte Routenführung mit Umwegen für Orbs
 nav_checked_route_planning = Route wird geprüft
 nav_checked_route_unavailable = Keine freie Route bestätigt; Richtung direkt zum Ziel
 nav_checked_walk_unavailable = Keine Route zu Fuß bestätigt; Richtung direkt zum Ziel
+nav_stuck = Blockiert. Versuche zu springen oder darüber zu fliegen
 nav_flight_climb = %d Meter steigen
 nav_flight_descend = %d Meter sinken
 nav_flight_hold = Höhe halten

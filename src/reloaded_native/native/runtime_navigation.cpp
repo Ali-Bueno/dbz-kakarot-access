@@ -122,6 +122,29 @@ std::string checkpoint_text(const Language& language, const RaceStatusReading& r
 
 }
 
+// Route failures and replans, with their cause, independent of speech (which is muted, protected
+// or rate-limited much of the time). The same transition is logged at most every 10 s.
+void Runtime::log_route(const std::optional<TerrainResult>& terrain, Clock::time_point now)
+{
+    using namespace std::chrono_literals;
+    const bool planning = terrain && terrain->status == TerrainStatus::Planning;
+    if (planning && !route_planning_since_) route_planning_since_ = now;
+    if (!planning && route_planning_since_) {
+        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(now - *route_planning_since_);
+        route_planning_since_.reset();
+        if (took >= 800ms) log("[KakarotAccess.Reloaded] route planning took " + std::to_string(took.count()) + " ms");
+    }
+    if (!terrain) return;
+    const bool fallback = terrain->status == TerrainStatus::Fallback;
+    if (!fallback && (terrain->status != TerrainStatus::Planning || terrain->reason.empty())) return;
+    auto line = std::string(fallback ? "route fallback: " : "route replan: ") + std::string(terrain->reason);
+    if (line == route_logged_ && route_logged_at_ && now - *route_logged_at_ < 10s) return;
+    route_logged_ = line;
+    route_logged_at_ = now;
+    log("[KakarotAccess.Reloaded] " + line +
+        (terrain->movement == TerrainMovement::Flying ? " (flying)" : " (on foot)"));
+}
+
 void Runtime::play_cue(const GuidanceCue& cue)
 {
     if (!settings_.cues_enabled()) return;
@@ -193,6 +216,20 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
         } else {
             race_aim_.reset();
         }
+        log_route(guidance.terrain, context.now);
+        // Pushing without moving: tell the player once per episode how to get over it.
+        if (guidance.terrain && guidance.terrain->stuck) {
+            if (!route_stuck_spoken_) {
+                route_stuck_spoken_ = true;
+                log("[KakarotAccess.Reloaded] route stuck: pushing without moving");
+                if (speaking && !muted && !navigation_.picker_open())
+                    speech_.say(language_.text("nav_stuck"), false, true);
+            }
+        } else {
+            route_stuck_spoken_ = false;
+        }
+        route_snapshot_ = RouteSnapshot{context.now, guidance.field, guidance.terrain,
+            guidance.terrain ? std::string(guidance.terrain->reason) : std::string{}, navigation_.tracking()};
         if (!muted && !navigation_.picker_open()) {
             if (guidance.field.cue) play_cue(*guidance.field.cue);
             if (guidance.race.cue) play_cue(*guidance.race.cue);
@@ -207,7 +244,6 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                     else if (terrain.status == TerrainStatus::Fallback) {
                         key = terrain.movement == TerrainMovement::Ground ? "nav_checked_walk_unavailable" :
                             "nav_checked_route_unavailable";
-                        log("[KakarotAccess.Reloaded] route check failed: " + std::string(terrain.reason));
                     }
                     else if (terrain.around) key = "nav_guidance_around";
                     else if (!terrain.orb_unavailable.empty()) key = "nav_guidance_orbs_unavailable";

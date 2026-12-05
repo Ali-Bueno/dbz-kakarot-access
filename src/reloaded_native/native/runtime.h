@@ -87,6 +87,7 @@ private:
     void read_world(const ReadContext& context, const ControllerSnapshot& pad, unsigned keys,
                     std::string_view active);
     void play_cue(const GuidanceCue& cue);
+    void log_route(const std::optional<TerrainResult>& terrain, Clock::time_point now);
     std::string race_status() const;
 
     Unreal421& engine_;
@@ -124,6 +125,20 @@ private:
     UnrealMapEngine map_engine_;
     MapMenu map_;
     WorldNavigation navigation_;
+    // Last logged route transition (status + reason), so fallbacks and replans are logged once.
+    std::string route_logged_;
+    std::optional<Clock::time_point> route_logged_at_;
+    std::optional<Clock::time_point> route_planning_since_;
+    bool route_stuck_spoken_{};
+    // Last field guidance frame, for the development pipe's `route` command.
+    struct RouteSnapshot {
+        Clock::time_point at;
+        FieldResponse field;
+        std::optional<TerrainResult> terrain;
+        std::string reason;
+        std::optional<RadarFocus> tracking;
+    };
+    std::optional<RouteSnapshot> route_snapshot_;
     std::vector<std::pair<std::string, Notice>> notice_ids_;
     std::array<bool, 256> key_down_{};
     bool picker_keyboard_drain_{};

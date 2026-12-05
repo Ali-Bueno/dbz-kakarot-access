@@ -455,8 +455,7 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
     const auto point = source.vector(actor, WorldVector::ActorLocation);
     if (!point || !finite(*point)) return {};
     const auto range_cm = distance(player, *point);
-    if (!std::isfinite(range_cm) || (catalog && state->kind != WorldPoiKind::Exit &&
-                                    range_cm > range(state->kind, bank))) return {};
+    if (!std::isfinite(range_cm) || (catalog && range_cm > range(state->kind, bank))) return {};
     WorldPoi poi{actor, *point, state->kind, {}, state->label_key, state->stateful, state->rare, {}, {}};
     poi.living = bank == Npcs || bank == QuestTeachers || bank == TownTeachers ||
         bank == Animals || bank == Enemies || bank == Drones;
@@ -603,26 +602,18 @@ std::span<const WorldPoi> WorldPoiObservation::update(WorldNavigationSource& sou
     }
     sweep(source, ui, player, now);
 
+    // Exits share the local range: indoors the way out is always close, and in
+    // the open world a far door is the entrance to someone's house, not an exit.
     std::vector<WorldPoi> result;
-    std::vector<const WorldPoi*> distant_doors;
     std::unordered_map<std::uint64_t, std::uint32_t> kinds;
-    bool near_door = false;
     for (const auto& cached : observed_) {
         const auto& poi = cached.poi;
-        if (distance(player, poi.position) <= range(poi.kind, cached.bank)) {
-            const auto mask = std::uint32_t{1} << static_cast<unsigned>(poi.kind);
-            if (auto& seen = kinds[poi.actor.generation]; seen & mask) continue;
-            else seen |= mask;
-            near_door |= poi.kind == WorldPoiKind::Exit;
-            result.push_back(poi);
-        } else if (poi.kind == WorldPoiKind::Exit) {
-            distant_doors.push_back(&poi);
-        }
-    }
-    if (!near_door) {
-        std::ranges::sort(distant_doors, {}, [&](const WorldPoi* poi) { return distance(player, poi->position); });
-        for (const auto* door : std::span(distant_doors).first(std::min<std::size_t>(distant_doors.size(), 3)))
-            result.push_back(*door);
+        if (distance(player, poi.position) > range(poi.kind, cached.bank)) continue;
+        const auto mask = std::uint32_t{1} << static_cast<unsigned>(poi.kind);
+        auto& seen = kinds[poi.actor.generation];
+        if (seen & mask) continue;
+        seen |= mask;
+        result.push_back(poi);
     }
     if (!std::ranges::equal(result, published_, same)) {
         published_ = std::move(result);

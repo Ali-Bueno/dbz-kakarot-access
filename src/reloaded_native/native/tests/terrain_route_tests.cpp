@@ -35,6 +35,7 @@ public:
     unsigned releases{};
     bool visible_action{true};
     std::optional<WorldPoint> approach;
+    std::optional<TerrainMotion> moving;
 
     std::optional<TerrainSample> sample(const ObjectRef&, const ObjectRef&) override
     {
@@ -83,6 +84,7 @@ public:
         return visible_action;
     }
     void release() override { ++releases; }
+    std::optional<TerrainMotion> motion(const ObjectRef&) override { return moving; }
 };
 
 void bounded_ground_support()
@@ -186,6 +188,47 @@ void flying_detour_and_fallback()
             "an unsupported live sample retained its stale bypass waypoint");
 }
 
+void straying_from_the_route_plans_again()
+{
+    TerrainFixture source;
+    source.wall = true;
+    source.state.movement = TerrainMovement::Flying;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 79, goal};
+    TerrainResult result;
+    for (unsigned i = 0; i < 80 && result.status != TerrainStatus::Route; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Route && result.waypoint, "the fixture must start on a bypass route");
+
+    // Past the flight edge horizon from the next leg: off the route, not blocked.
+    source.state.position = {-1800, 0, 110};
+    result = route.update(request);
+    require(result.status == TerrainStatus::Planning && result.reason == "left the route" && !result.waypoint,
+            "straying from the route fell back to a straight line instead of planning again");
+    for (unsigned i = 0; i < 80 && result.status == TerrainStatus::Planning; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Route && result.waypoint,
+            "the new plan from the player's position did not produce a checked leg");
+}
+
+void pushing_without_moving_reports_stuck()
+{
+    using namespace std::chrono_literals;
+    TerrainFixture source;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, goal};
+    source.moving = TerrainMotion{1e6, 0};
+    require(!route.update(request).stuck, "a single blocked frame is not yet stuck");
+    request.now += 1000ms;
+    require(!route.update(request).stuck, "a second of pushing is not yet stuck");
+    request.now += 600ms;
+    require(route.update(request).stuck, "pushing without moving for 1.5 s reports stuck");
+    source.moving = TerrainMotion{1e6, 600};
+    request.now += 100ms;
+    require(!route.update(request).stuck, "moving again (even along a wall) clears stuck");
+    source.moving = TerrainMotion{0, 0};
+    request.now += 3000ms;
+    require(!route.update(request).stuck, "standing still without input is never stuck");
+}
+
 void closed_gate_exposes_direct_guidance()
 {
     TerrainFixture source;
@@ -223,6 +266,20 @@ void walking_past_a_short_waypoint_preserves_forward_progress()
     const auto next = route.update(request);
     require(next.waypoint && next.waypoint->x > source.state.position.x,
             "the next leg must be checked from the player's new position");
+}
+
+void running_past_a_waypoint_off_its_line_does_not_turn_back()
+{
+    TerrainFixture source;
+    TerrainRoute route(source);
+    const TerrainRequest request{true, world, pawn, 42, goal};
+    const auto first = route.update(request);
+    require(first.waypoint && first.waypoint->x == 80, "the fixture must start with a short forward leg");
+    // A metre to the side of the leg and past the waypoint: a running player, not a stray.
+    source.state.position = {150, 100, 140};
+    const auto passed = route.update(request);
+    require(passed.status == TerrainStatus::Advance && !passed.waypoint,
+            "crossing the waypoint a metre off its leg must count as passing it, not turn the player back");
 }
 
 void grounded_approach_uses_the_correct_floor()
@@ -344,9 +401,12 @@ int main()
     a_native_supported_pose_can_leave_an_uneven_edge();
     reaching_a_walking_waypoint_does_not_arrive_at_the_objective();
     flying_detour_and_fallback();
+    straying_from_the_route_plans_again();
+    pushing_without_moving_reports_stuck();
     closed_gate_exposes_direct_guidance();
     current_leg_is_revalidated();
     walking_past_a_short_waypoint_preserves_forward_progress();
+    running_past_a_waypoint_off_its_line_does_not_turn_back();
     grounded_approach_uses_the_correct_floor();
     flying_approach_to_a_ground_pickup_stops_clear_of_the_floor();
     an_npc_route_ends_beside_the_collision_body();

@@ -499,6 +499,7 @@ nav_checked_route_orbs = 오브 우회로를 포함한 확인된 경로 안내
 nav_checked_route_planning = 경로 확인 중
 nav_checked_route_unavailable = 막힘없는 경로를 확인하지 못했습니다. 목표 방향으로 바로 안내합니다
 nav_checked_walk_unavailable = 도보 경로를 확인하지 못했습니다. 목표 방향으로 바로 안내합니다
+nav_stuck = 막혔습니다. 점프하거나 날아서 넘어가 보세요
 nav_flight_climb = %d미터 상승
 nav_flight_descend = %d미터 하강
 nav_flight_hold = 고도 유지

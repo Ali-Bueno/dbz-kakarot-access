@@ -500,6 +500,7 @@ nav_checked_route_orbs = Guía por ruta comprobada con desvíos disponibles para
 nav_checked_route_planning = Comprobando la ruta
 nav_checked_route_unavailable = No se pudo comprobar una ruta despejada; apuntando directo al objetivo
 nav_checked_walk_unavailable = No se pudo comprobar una ruta a pie; apuntando directo al objetivo
+nav_stuck = Bloqueado. Prueba a saltar o a volar por encima
 nav_flight_climb = Sube %d metros
 nav_flight_descend = Baja %d metros
 nav_flight_hold = Mantén la altitud

@@ -58,10 +58,16 @@ without the game (it shares the pipe name, so not while a development game is ru
 | `find <Class> [limit]` | live instances of a class (short name), address + path |
 | `props <path or 0xaddr> [filter]` | reflected properties of one object with values, walking the class chain |
 | `pad <buttons…> [ms]` | hold controller buttons (a b x y up down left right start back lb rb lt rt l3 r3 lsup lsdown lsleft lsright), default 120 ms; the game reads pad input only while its window has focus |
+| `stick <x> <y> [ms]` | hold the left stick (-1..1 each, y up), default 250 ms |
+| `route` | field guidance now: target, range, route status and reason, leg distance, beacon pan/forward relative to the camera |
 | `reload` / `host` | swap the core now / which core generation is running |
 | `log [n]` | (client side) last n lines of the current session's log |
 
-Everything except `pad` is read-only: no game function calls, no game memory writes. Typical uses:
+**No physical controller:** Unreal stops polling an XInput slot that was empty at start. The first `pad`/`stick` press posts a device-change notice so the game reads the slot, and from then on the slot stays "connected" at rest for that core's lifetime. A `deploy` swaps the core, so the game sees the controller disconnect and pauses on its (now spoken) notice: press Enter to dismiss it. The keyboard can be driven too (`SendInput` scan codes to the focused game), but W/A were seen doing nothing on the dev machine, so prefer `stick` for movement.
+
+**Driving a route:** loop `route` → `stick <pan> <forward>` (normalized) a few times per second to follow the beacon like a player would; `log` then shows every `route fallback` / `route replan` / `route stuck` and planning that took over 0.8 s.
+
+Everything except `pad` and `stick` is read-only: no game function calls, no game memory writes. Typical uses:
 
 - *Why is this screen silent?* `screen` (which adapter claimed it, if any) and `census` (which widget
   holds the text) — no need to ask the player for Ctrl+F7.

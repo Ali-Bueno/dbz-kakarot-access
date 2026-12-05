@@ -184,6 +184,8 @@ constexpr WindowKind windows[] = {
     {"Xcmn_Win02_C", "NumberWindowCore"},
     // DRAGON BALL CARD WARRIORS' confirmation window has no manager member.
     {"C_Xcmn_Win00_C", {}},
+    // System notices ("A controller was disconnected…") pause the game; their text is rich text.
+    {"Xcmn_Win_System_C", {}},
 };
 
 std::vector<ObjectRef> window_candidates(Ui& ui, const WindowKind& kind)
@@ -317,9 +319,11 @@ DialogView read_dialog(Ui& ui, const ObjectRef& host, bool gameplay)
     }
 
     for (const auto member : {"Txt_Detail", "Txt_Msg", "WL_TxtDetail", "TextBox_Caption", "Txt_Detail_Item",
-                              "TextBox_OldNum", "TextBox_NewNum", "Txt_Help", "WL_TxtHelp", "WL_WorkText"}) {
+                              "TextBox_OldNum", "TextBox_NewNum", "Txt_Help", "WL_TxtHelp", "WL_WorkText",
+                              "Txt_00"}) {
         const auto node = ui.child(host, member);
-        if (gameplay && !view.choice.present && ui.rendered(ui.child(node, "ExMainTxt")) &&
+        const bool system_text = std::string_view{member} == "Txt_00";
+        if (gameplay && !system_text && !view.choice.present && ui.rendered(ui.child(node, "ExMainTxt")) &&
             !ui.rendered(ui.child(node, "mainTxt"))) view.guide = true;
         auto line = rendered_line(ui, host, member);
         if (!line.empty() && std::ranges::find(view.body, line) == view.body.end())

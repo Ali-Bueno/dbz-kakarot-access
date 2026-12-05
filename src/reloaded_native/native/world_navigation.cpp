@@ -1137,8 +1137,10 @@ struct WorldNavigation::Impl {
         // Hold the beacon only while a route is genuinely being worked out, and not for long. A
         // failed check (Fallback) used to silence it outright, so the player lost the target
         // with no way on (HD play session 2026-12-05): with no checked leg, aim at the target.
+        // 0.8 s: long enough for a typical bounded search, short enough that a walking player
+        // does not lose the beacon for a stride or two.
         const bool planning_long = result.status == TerrainStatus::Planning && route_waiting_since &&
-            guidance.now - *route_waiting_since >= 1500ms;
+            guidance.now - *route_waiting_since >= 800ms;
         guidance.pause_steering = !guidance.waypoint &&
             (result.status == TerrainStatus::Advance ||
              (result.status == TerrainStatus::Planning && !planning_long));

@@ -499,6 +499,7 @@ nav_checked_route_orbs = توجيه عبر مسار مُتحقق منه مع ت�
 nav_checked_route_planning = جارٍ التحقق من المسار
 nav_checked_route_unavailable = تعذّر التحقق من مسار خالٍ؛ التوجيه مباشرة نحو الهدف
 nav_checked_walk_unavailable = تعذّر التحقق من مسار سيرًا على الأقدام؛ التوجيه مباشرة نحو الهدف
+nav_stuck = الطريق مسدود. جرّب القفز أو الطيران فوقه
 nav_flight_climb = اصعد %d مترًا
 nav_flight_descend = انزل %d مترًا
 nav_flight_hold = حافظ على الارتفاع

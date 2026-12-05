@@ -29,6 +29,13 @@ struct TerrainSample {
     std::uint64_t generation{};
 };
 
+// The character's own movement state: acceleration is the player's input (any device), speed
+// what the world let it do.
+struct TerrainMotion {
+    double acceleration{};
+    double speed{};
+};
+
 class TerrainSource {
 public:
     virtual ~TerrainSource() = default;
@@ -39,6 +46,7 @@ public:
     virtual std::optional<double> actor_radius(const ObjectRef&) { return {}; }
     virtual bool interaction_visible(const ObjectRef&, WorldPoint, WorldPoint) { return false; }
     virtual std::string_view reason() const { return {}; }
+    virtual std::optional<TerrainMotion> motion(const ObjectRef&) { return {}; }
     virtual void release() {}
 };
 
@@ -69,6 +77,9 @@ struct TerrainResult {
     std::optional<TerrainMovement> movement;
     bool goal_leg_clear{};
     bool at_interaction_stop{};
+    // The player has pushed for a while without moving: blocked by something the route cannot see
+    // (an unwalkable slope, a ledge). Independent of the route status.
+    bool stuck{};
 };
 
 class TerrainRoute {

@@ -35,3 +35,11 @@ instead, the cause is elsewhere.
 
 Not known: which icon type or class the tester's "site" entries really were. A sweep with
 `RADAR_DEBUG` on, or one `kak_dev navdump` near one, names the class.
+
+## Exits from kilometres away (2026-12-05)
+
+Player report: Goku's house was listed from very far. The Exits group (`AATDoorVolume`, named by
+`AreaName`/`AreaMessageId`, e.g. `Area_03_001` "Casa de Goku") had a rescue: with no door inside
+300 m, the 3 nearest doors at any distance were published. Indoors the way out is always inside
+300 m, so the rescue only ever fired in the open world, where a door is a house entrance. Removed;
+exits use the 300 m local range like the other banks. Unplayed.

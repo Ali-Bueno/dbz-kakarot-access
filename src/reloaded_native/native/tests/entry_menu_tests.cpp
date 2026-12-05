@@ -346,6 +346,18 @@ void difficulty_reads_the_owned_choice_and_description(const Language& language)
             "a reward sheet in a list window reads its title and rows");
 }
 
+void controller_disconnect_notice_is_read(const Language& language)
+{
+    FixtureUi ui;
+    EntryMenus reader;
+    const auto host = ui.add("Xcmn_Win_System_C");
+    ui.attach(host, "Txt_00", "A controller was disconnected. Reconnect it.");
+    ReadContext context{ui, language, {}, false};
+    const auto focus = reader.dialog(context);
+    require(focus.owner == host && focus.screen == "A controller was disconnected. Reconnect it.",
+            "the system window that pauses on a controller disconnect is read");
+}
+
 void notice_yields_after_an_accepted_utterance(const Language& language)
 {
     FixtureUi ui;
@@ -428,6 +440,7 @@ int main(int argc, char** argv)
     dialog_follows_the_active_renderer_and_shared_owner(language);
     difficulty_reads_the_owned_choice_and_description(language);
     notice_yields_after_an_accepted_utterance(language);
+    controller_disconnect_notice_is_read(language);
     agreement_uses_committed_page_and_valid_document(language, false);
     agreement_uses_committed_page_and_valid_document(language, true);
     gameover_uses_the_rendered_owner_and_native_selection(language);

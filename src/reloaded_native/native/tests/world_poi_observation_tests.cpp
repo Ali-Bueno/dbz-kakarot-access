@@ -259,11 +259,15 @@ void genuinely_present_named_characters()
 void visible_pickups_and_enabled_exits()
 {
     Fixture f;
-    const auto door = f.actor("BP_Door_C", "ATDoorVolume", {40'000, 0, 0});
+    const auto door = f.actor("BP_Door_C", "ATDoorVolume", {5'000, 0, 0});
     f.node(door).integer["bHidden"] = 1;
     f.node(door).text["DoorName"] = "Goku_House_Door";
     f.node(door).text["AreaMessageId"] = "Area_GokuHouse_Name";
     const auto collision = f.volume(door, "CollisionComponent");
+    const auto far_door = f.actor("BP_Door_C", "ATDoorVolume", {40'000, 0, 0});
+    f.node(far_door).text["DoorName"] = "Kame_House_Door";
+    f.node(far_door).text["AreaMessageId"] = "Area_GokuHouse_Name";
+    f.volume(far_door, "CollisionComponent");
     const auto portal = f.actor("BP_AreaPortal_C", "Portal");
     f.node(portal).text["AreaName"] = "Area02";
     f.node(portal).integer["bOpened"] = 0;
@@ -294,8 +298,8 @@ void visible_pickups_and_enabled_exits()
     const auto* special = find(rows, medal);
     const auto* mineral = find(rows, ore);
     require(exit && exit->kind == WorldPoiKind::Exit && exit->label == "Goku's House" &&
-            find(rows, portal) && find(rows, portal)->kind == WorldPoiKind::Site,
-            "an enabled door is a distant exit fallback and a configured portal is a travel site");
+            !find(rows, far_door) && find(rows, portal) && find(rows, portal)->kind == WorldPoiKind::Site,
+            "a near enabled door is an exit, a far one is not, and a configured portal is a travel site");
     require(named && named->kind == WorldPoiKind::Pickup && named->stateful && named->label == "Apple" &&
             special && special->kind == WorldPoiKind::Medal && mineral &&
             mineral->kind == WorldPoiKind::Mining && mineral->label_key == "cat_ore_rare" &&

@@ -499,6 +499,7 @@ nav_checked_route_orbs = 含宝珠绕行的已验证路线引导
 nav_checked_route_planning = 正在检查路线
 nav_checked_route_unavailable = 无法验证畅通路线；直接指向目标
 nav_checked_walk_unavailable = 无法验证步行路线；直接指向目标
+nav_stuck = 被挡住了。试试跳跃或飞过去
 nav_flight_climb = 上升%d米
 nav_flight_descend = 下降%d米
 nav_flight_hold = 保持高度

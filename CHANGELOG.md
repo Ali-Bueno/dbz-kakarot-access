@@ -2,6 +2,30 @@
 
 ---
 
+## 0.2.2 - 2026-12-05
+
+**The radar's route guidance gets lost much less.** These changes were tested in the game by driving
+Goku along the beacon on the original game, in the mountains at the start. The exits change was not
+played.
+
+- **No more front/back flip-flop.** When running, the beacon used to point at a spot a metre or two
+  ahead. Running past it slightly to one side made it say "behind" and turn you back, over and over.
+  Now running past that spot counts as reaching it.
+- **Leaving the route.** If you stray from the route, the mod now works out a new one from where you
+  are. Before, it pointed straight at the target for a moment, even through walls.
+- **Faster replanning.** Working out a new route took two to four seconds. It now takes about one.
+- **"Blocked. Try jumping or flying over it."** If you keep pushing and Goku doesn't move (a slope too
+  steep to walk up, for example), the mod tells you once, so you know to jump or fly.
+- **Less "checking route" / "could not check" chatter** on rough ground.
+- **Exits** only lists doors within 300 metres. Outside, it used to list house entrances kilometres
+  away, like Goku's house.
+- **"A controller was disconnected"**: the game pauses on this message, and it is now read. Before,
+  the game paused in silence.
+- Still rough: on the cliffs by the river near the start, the route can take a long time to find a
+  way. The beacon points straight at the target meanwhile.
+
+---
+
 ## 0.2.1 - 2026-12-05
 
 **Fixes from the first playthrough of the opening on both editions.** The menu, fishing and Soul

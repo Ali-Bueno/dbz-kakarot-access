@@ -499,6 +499,7 @@ nav_checked_route_orbs = Проверенный маршрут с отклоне
 nav_checked_route_planning = Проверка маршрута
 nav_checked_route_unavailable = Не удалось проверить свободный маршрут; направление прямо на цель
 nav_checked_walk_unavailable = Не удалось проверить пеший маршрут; направление прямо на цель
+nav_stuck = Путь перекрыт. Попробуйте прыгнуть или перелететь
 nav_flight_climb = Поднимись на %d м
 nav_flight_descend = Спустись на %d м
 nav_flight_hold = Держи высоту

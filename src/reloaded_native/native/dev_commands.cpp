@@ -5,7 +5,11 @@
 #include <windows.h>
 #include <Xinput.h>
 
+#include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <cstdlib>
+#include <iomanip>
 #include <cstdio>
 #include <sstream>
 
@@ -28,6 +32,31 @@ std::string hex(std::uintptr_t value)
     char text[24]{};
     std::snprintf(text, sizeof text, "0x%llx", static_cast<unsigned long long>(value));
     return text;
+}
+
+// Unreal stops polling an XInput slot that was empty at start until Windows reports a device
+// change. Announce one on the first injected press so the game starts reading the slot.
+BOOL CALLBACK announce_to_window(HWND window, LPARAM)
+{
+    DWORD process{};
+    GetWindowThreadProcessId(window, &process);
+    if (process == GetCurrentProcessId() && IsWindowVisible(window))
+        PostMessageW(window, WM_DEVICECHANGE, 0x0007 /* DBT_DEVNODES_CHANGED */, 0);
+    return TRUE;
+}
+
+void wake_controller_polling()
+{
+    // A rescan is harmless when a controller is connected: the game just finds it again.
+    EnumWindows(announce_to_window, 0);
+}
+
+std::optional<double> decimal(const std::string& text)
+{
+    char* end{};
+    const auto value = std::strtod(text.c_str(), &end);
+    if (text.empty() || end != text.c_str() + text.size() || !std::isfinite(value)) return std::nullopt;
+    return value;
 }
 
 std::optional<std::uint64_t> number(std::string_view text)
@@ -66,6 +95,8 @@ constexpr const char* help_text =
     "  props <path|0xaddr> [filter]  reflected properties of one object, with values\n"
     "  pad <buttons..> [ms]   hold buttons on the controller (a b x y up down left right start\n"
     "                         back lb rb lt rt l3 r3 lsup lsdown lsleft lsright), default 120 ms\n"
+    "  stick <x> <y> [ms]     hold the left stick (-1..1 each, y up), default 250 ms\n"
+    "  route                  field guidance now: target, range, route status, leg and beacon direction\n"
     "  reload / host          (development host) swap the core / show the host state\n";
 
 struct PadPress {
@@ -225,6 +256,10 @@ std::string Runtime::dev_command(std::string_view line)
                     const auto array = read<UnrealArray>(at);
                     out << "[" << (array ? array->count : 0) << " items at "
                         << hex(array ? array->data : 0) << "]";
+                } else if (kind == "StructProperty" && field.size == 12) {
+                    // Most 12-byte structs are FVector/FRotator: show them as three floats.
+                    out << "(" << read<float>(at).value_or(0.0f) << ", " << read<float>(at + 4).value_or(0.0f)
+                        << ", " << read<float>(at + 8).value_or(0.0f) << ")";
                 } else {
                     out << "(" << field.size << " bytes)";
                 }
@@ -240,10 +275,43 @@ std::string Runtime::dev_command(std::string_view line)
             if (const auto value = number(words[n])) milliseconds = static_cast<std::uint32_t>(*value);
             else if (!press(pad, words[n])) return "error: unknown button " + words[n];
         }
-        inject_pad(pad.buttons, pad.left_trigger, pad.right_trigger, pad.left_x, pad.left_y,
-                   std::min<std::uint32_t>(milliseconds, 10'000));
+        if (inject_pad(pad.buttons, pad.left_trigger, pad.right_trigger, pad.left_x, pad.left_y,
+                       std::min<std::uint32_t>(milliseconds, 10'000)))
+            wake_controller_polling();
         return "pressed for " + std::to_string(milliseconds) + " ms" +
                (foreground_ ? "" : " (the game window is not focused: it ignores the pad)");
+    }
+    if (verb == "stick") {
+        const auto x = words.size() > 1 ? decimal(words[1]) : std::nullopt;
+        const auto y = words.size() > 2 ? decimal(words[2]) : std::nullopt;
+        if (!x || !y) return "error: stick <x> <y> [ms]";
+        const auto axis = [](double v) { return static_cast<std::int16_t>(std::clamp(v, -1.0, 1.0) * 32767); };
+        const auto milliseconds = words.size() > 3 ? number(words[3]).value_or(250) : std::uint64_t{250};
+        if (inject_pad(0, 0, 0, axis(*x), axis(*y),
+                       std::min<std::uint32_t>(static_cast<std::uint32_t>(milliseconds), 10'000)))
+            wake_controller_polling();
+        return foreground_ ? "ok" : "ok (the game window is not focused: it ignores the pad)";
+    }
+    if (verb == "route") {
+        if (!route_snapshot_) return "no field guidance yet";
+        const auto& s = *route_snapshot_;
+        constexpr const char* statuses[]{"direct", "planning", "route", "advance", "fallback"};
+        const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - s.at).count();
+        out << std::fixed << std::setprecision(2) << "age_ms " << age << '\n';
+        if (s.tracking)
+            out << "target " << s.tracking->resolved_label << " [" << s.tracking->category_key << "/"
+                << s.tracking->label_key << "]\n";
+        else out << "target (none)\n";
+        if (s.field.position) out << "range_m " << s.field.position->distance_m << " height_m "
+                                  << s.field.position->height_m << '\n';
+        if (s.terrain) out << "status " << statuses[static_cast<int>(s.terrain->status)] << " reason " << s.reason
+                           << " movement " << (s.terrain->movement == TerrainMovement::Flying ? "flying" : "ground")
+                           << " around " << s.terrain->around << " goal_leg_clear " << s.terrain->goal_leg_clear << '\n';
+        else out << "status (no route check)\n";
+        if (s.field.leg) out << "leg_m " << s.field.leg->distance_m << '\n';
+        out << "steer known " << s.field.steering.known << " pan " << s.field.steering.pan
+            << " forward " << s.field.steering.forward << '\n';
+        return out.str();
     }
     return "error: unknown command " + verb + " (try help)";
 }

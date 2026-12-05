@@ -263,6 +263,9 @@ struct Injection {
     std::atomic<std::uint64_t> until{};
     std::atomic<std::uint64_t> state{}; // buttons | lt << 16 | rt << 24 | lx << 32 | ly << 48
     std::atomic<std::uint32_t> serial{};
+    // Once used, the slot stays "connected" at rest: a slot that drops back to disconnected
+    // after each press makes the game pause on its controller-disconnected notice.
+    std::atomic<bool> used{};
 };
 Injection injection;
 
@@ -285,6 +288,13 @@ DWORD read_pad_source(ReadPad real, DWORD index, XINPUT_STATE* state) noexcept
             if (const auto x = static_cast<SHORT>((packed >> 32) & 0xffff)) pad.sThumbLX = x;
             if (const auto y = static_cast<SHORT>((packed >> 48) & 0xffff)) pad.sThumbLY = y;
             state->dwPacketNumber += injection.serial.load(std::memory_order_relaxed);
+            return ERROR_SUCCESS;
+        }
+        if (injection.used.load(std::memory_order_acquire)) {
+            const auto result = real ? real(index, state) : ERROR_DEVICE_NOT_CONNECTED;
+            if (result == ERROR_SUCCESS) return result;
+            *state = {};
+            state->dwPacketNumber = injection.serial.load(std::memory_order_relaxed);
             return ERROR_SUCCESS;
         }
     }
@@ -540,7 +550,7 @@ void Controller::release_controls() noexcept
     map_wake_until.store(0, std::memory_order_relaxed);
 }
 
-void inject_pad(std::uint16_t buttons, std::uint8_t left_trigger, std::uint8_t right_trigger,
+bool inject_pad(std::uint16_t buttons, std::uint8_t left_trigger, std::uint8_t right_trigger,
                 std::int16_t left_x, std::int16_t left_y, std::uint32_t milliseconds) noexcept
 {
     const auto packed = std::uint64_t{buttons} | std::uint64_t{left_trigger} << 16 |
@@ -550,6 +560,7 @@ void inject_pad(std::uint16_t buttons, std::uint8_t left_trigger, std::uint8_t r
     injection.state.store(packed, std::memory_order_relaxed);
     injection.serial.fetch_add(1, std::memory_order_relaxed);
     injection.until.store(milliseconds ? GetTickCount64() + milliseconds : 0, std::memory_order_release);
+    return !injection.used.exchange(true, std::memory_order_acq_rel);
 }
 
 }

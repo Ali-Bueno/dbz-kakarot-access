@@ -33,6 +33,21 @@ constexpr double interaction_motion = 25;
 constexpr double interaction_stop_tolerance = 20;
 constexpr std::size_t max_nodes = 256;
 constexpr unsigned max_traces = 16;
+// In game the budget is wall time. 1.5 ms / 16 traces per 100 ms poll made a replan take
+// seconds (4 s measured, 2026-12-05); 3 ms / 48 traces keeps a poll well under a frame.
+constexpr unsigned live_max_traces = 48;
+// A running player rarely crosses a 1-2 m waypoint within a capsule radius of its leg: with that
+// corridor the waypoint fell behind and the beacon flipped front/back for a minute (2026-12-05
+// drive). Crossing the waypoint's plane within 1.5 m of the leg counts as passing it; the next
+// leg is still collision-checked from the player's real position.
+constexpr double ground_pass_lateral = 150;
+constexpr double retry_movement = 300;
+// Stuck: input acceleration above this (cm/s^2; idle reads exactly 0, a held stick ~1e6) while the
+// character moves slower than 25 cm/s, for 1.5 s.
+constexpr double stuck_min_acceleration = 100;
+constexpr double stuck_max_speed = 25;
+constexpr auto stuck_after = std::chrono::milliseconds(1500);
+constexpr auto live_trace_budget = std::chrono::microseconds(3000);
 constexpr unsigned max_support_samples = 512;
 constexpr auto no_node = std::numeric_limits<std::size_t>::max();
 
@@ -131,12 +146,13 @@ struct GroundSurvey {
 class Collision {
 public:
     Collision(TerrainSource& source, unsigned limit, bool live_budget = false)
-        : source_(source), limit_(std::min(limit, max_traces)), live_budget_(live_budget) {}
+        : source_(source), limit_(std::min(limit, live_budget ? live_max_traces : max_traces)),
+          live_budget_(live_budget) {}
 
     void begin()
     {
         used_ = 0;
-        if (live_budget_) deadline_ = std::chrono::steady_clock::now() + std::chrono::microseconds(1500);
+        if (live_budget_) deadline_ = std::chrono::steady_clock::now() + live_trace_budget;
     }
     void clear() { work_ = {}; survey_.reset(); }
     void clear_detour() { work_[1].reset(); }
@@ -573,8 +589,8 @@ bool passed_ground_waypoint(const TerrainSample& sample, WorldPoint from, WorldP
     const auto y = sample.position.y - waypoint.y;
     const auto ahead = (x * leg_x + y * leg_y) / length;
     return ahead > 0 && ahead <= edge_limit &&
-        std::abs(x * leg_y - y * leg_x) <= sample.radius * length &&
-        std::abs(sample.position.z - waypoint.z) <= sample.step_height;
+        std::abs(x * leg_y - y * leg_x) <= std::max(sample.radius, ground_pass_lateral) * length &&
+        std::abs(sample.position.z - waypoint.z) <= std::max(sample.step_height, sample.half_height);
 }
 
 bool going_around(WorldPoint from, WorldPoint next, WorldPoint goal)
@@ -992,6 +1008,26 @@ public:
 
     std::string_view reason() const override { return reason_; }
 
+    std::optional<TerrainMotion> motion(const ObjectRef& pawn) override
+    {
+        if (faulted_ || !ready() || !engine_.live(pawn)) return {};
+        const auto movement = property_object(engine_, pawn, "CharacterMovement", layout_.movement_member);
+        if (!engine_.is_a(movement, movement_class_)) return {};
+        const auto length = [&](std::string_view name) -> std::optional<double> {
+            const auto field = engine_.field(movement_class_, name);
+            if (!field || field->kind != "StructProperty" || field->size != 12 || field->dimension != 1) return {};
+            const auto x = read<float>(movement.address + field->offset);
+            const auto y = read<float>(movement.address + field->offset + 4);
+            const auto z = read<float>(movement.address + field->offset + 8);
+            if (!x || !y || !z || !std::isfinite(*x) || !std::isfinite(*y) || !std::isfinite(*z)) return {};
+            return std::sqrt(double(*x) * *x + double(*y) * *y + double(*z) * *z);
+        };
+        const auto acceleration = length("Acceleration");
+        const auto speed = length("Velocity");
+        if (!acceleration || !speed) return {};
+        return TerrainMotion{*acceleration, *speed};
+    }
+
     void release() override
     {
         world_ = pawn_ = capsule_owner_ = {};
@@ -1297,7 +1333,9 @@ struct TerrainRoute::Impl {
     Impl(TerrainSource& value, unsigned limit) : source(value), collision(value, limit) {}
     explicit Impl(Unreal421& engine)
         : owned_source(std::make_unique<OriginalTerrain>(engine)), source(*owned_source),
-          collision(source, max_traces, true), orbs(std::make_unique<OrbWork>(engine)) {}
+          collision(source, live_max_traces, true), orbs(std::make_unique<OrbWork>(engine)) {}
+
+    std::optional<GuidanceTime> stuck_since;
 
     void clear_route()
     {
@@ -1337,6 +1375,19 @@ struct TerrainRoute::Impl {
         return {result, waypoint, collision.used(), around, reason, event,
                 orbs ? orbs->unavailable : std::string_view{},
                 snapshot ? std::optional(snapshot->movement) : std::nullopt, goal_leg_clear, at_interaction_stop};
+    }
+
+    // Pushing (acceleration from input) while the character stays put. Speed, not position: a
+    // player sliding along a wall is moving and is not stuck.
+    bool stuck(const TerrainRequest& request)
+    {
+        const auto motion = request.enabled && request.pawn ? source.motion(request.pawn) : std::nullopt;
+        if (!motion || motion->acceleration < stuck_min_acceleration || motion->speed > stuck_max_speed) {
+            stuck_since.reset();
+            return false;
+        }
+        if (!stuck_since) stuck_since = request.now;
+        return request.now - *stuck_since >= stuck_after;
     }
 
     TerrainResult update(const TerrainRequest& request)
@@ -1406,7 +1457,10 @@ struct TerrainRoute::Impl {
         const auto at_reached_stop = [&](WorldPoint point) {
             return distance(position, point) <= interaction_stop_tolerance;
         };
-        if (retry_at && request.now < *retry_at && distance(position, retry_origin) < state->radius)
+        // A failed check is retried after 1.2 s, or sooner once the player has really moved: retrying
+        // every 40 cm made rough ground alternate "checking route" / "could not check" (2026-12-05).
+        if (retry_at && request.now < *retry_at &&
+            distance(position, retry_origin) < std::max(state->radius, retry_movement))
             return outcome(TerrainStatus::Fallback, retry_reason);
         const auto retry = [&](std::string_view reason) {
             clear_route();
@@ -1525,6 +1579,15 @@ struct TerrainRoute::Impl {
             }
             point = leg->end;
         }
+        // A player who strays past the edge horizon from the next leg (overshot it, flew past it)
+        // is off the route, not facing a wall: plan again from here instead of falling back to a
+        // straight line at the target for the retry window.
+        const auto horizon = state->movement == TerrainMovement::Flying ? flight_edge_limit : edge_limit;
+        if (!fresh && !surveyed_path && distance(position, point) > horizon) {
+            clear_route();
+            search.emplace(position, *goal, state->movement, stops);
+            return outcome(TerrainStatus::Planning, "left the route", {}, false, event);
+        }
         const auto edge = fresh ? Edge{EdgeStatus::Clear, point} : collision.edge(*state, position, point);
         if (edge.status == EdgeStatus::Pending) return outcome(TerrainStatus::Planning, {}, {}, false, event);
         if (edge.status != EdgeStatus::Clear) {
@@ -1593,7 +1656,9 @@ TerrainRoute::~TerrainRoute() = default;
 
 TerrainResult TerrainRoute::update(const TerrainRequest& request)
 {
-    return impl_->update(request);
+    auto result = impl_->update(request);
+    result.stuck = impl_->stuck(request);
+    return result;
 }
 
 void TerrainRoute::reset()
