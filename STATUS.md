@@ -12,7 +12,6 @@
 - Not played yet: shops, cooking, Bulma's R&D, training rooms, fishing, battle; the other areas' races (no surveyed robot routes there: beacon only, no recovery); HD gameplay (no HD save).
 - Known issue (intermittent, seen twice): after some loads the radar picker lists only the Exits category, so Left/Right repeat the same line. Restarting the game fixed it; the minimap marker lists read fine in the working session (`MapNaviIconList`=10, `MapIconList`=65). Not yet reproduced with diagnostics.
 - Known gap: the race receptionist's reward rows (`Mgame_Win00_C`) render text no getter returns.
-- Seen once (2026-12-04): the game exited with code 0 and no crash report right after a won hover-car race's result sheet. Not reproduced in seven later finished races.
 - `KAKAROT_SPEECH_TRANSCRIPT=1` logs every spoken line as `speech: said…` for unattended testing.
 
 ## Previous UE4SS status

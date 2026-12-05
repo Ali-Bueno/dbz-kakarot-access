@@ -7,6 +7,9 @@
 //                                              the original AT.exe or dlc\Remaster\AT.exe, each
 //                                              matched by canonical path AND pinned hash/size
 //   KakarotAccess-Launcher.exe --verify        run every preflight check only; changes nothing
+//   KakarotAccess-Launcher.exe --bind <game folder>  bind the package to this machine's game folder
+//                                              (the installer runs it after extracting a release)
+//   --no-update-check                          skip the release check before launching
 //   KakarotAccess-Launcher.exe --describe-contract   print the compiled contract as JSON
 //   --quiet                                    never show a message box (logs only)
 //
@@ -14,6 +17,7 @@
 // REQUIRED there for launches so tests can never touch the real %APPDATA% Reloaded pointer, and
 // --test-skip-steam.
 #include "launcher_core.h"
+#include "launcher_update.h"
 
 #include <shellapi.h>
 
@@ -28,6 +32,8 @@ struct Options {
     bool describe = false;
     bool quiet = false;
     bool hd = false;
+    bool noUpdateCheck = false;
+    fs::path bindRoot;
     fs::path steamCommand;
     bool steamCommandUnquoted = false;
     fs::path testPointer;
@@ -46,6 +52,14 @@ bool ParseOptions(const std::vector<std::wstring>& arguments, Options& options, 
         else if (option == L"--describe-contract") options.describe = true;
         else if (option == L"--quiet") options.quiet = true;
         else if (option == L"--hd") options.hd = true;
+        else if (option == L"--no-update-check") options.noUpdateCheck = true;
+        else if (option == L"--bind") {
+            if (index + 1 >= arguments.size() || !fs::path(arguments[index + 1]).is_absolute()) {
+                error = L"--bind needs the absolute path of the game folder after it.";
+                return false;
+            }
+            options.bindRoot = arguments[++index];
+        }
         else if (option == L"--steam") {
             // Everything after --steam is Steam's expansion of %command%: exactly one value, the
             // wrapper path (Steam quotes it). Several values are accepted only when they are one
@@ -94,6 +108,10 @@ bool ParseOptions(const std::vector<std::wstring>& arguments, Options& options, 
     }
     if (options.verifyOnly && options.describe) {
         error = L"--verify and --describe-contract are exclusive";
+        return false;
+    }
+    if (!options.bindRoot.empty() && (options.verifyOnly || options.describe || options.hd || !options.steamCommand.empty())) {
+        error = L"--bind is used on its own";
         return false;
     }
     if (options.hd && !options.steamCommand.empty()) {
@@ -188,6 +206,23 @@ ExitCode OfferUnmoddedLaunch(const HostProfile& profile, Logger& log, std::wstri
 ExitCode Run(const Options& options, const fs::path& root, Logger& log, std::wstring& userMessage) {
     PayloadManifest manifest;
     std::wstring error;
+    if (!options.bindRoot.empty()) {
+        if (!BindPackage(root, options.bindRoot, log, error)) {
+            log.W(L"Bind failed: " + error);
+            userMessage = L"KakarotAccess could not be set up for this game folder:\n" + error;
+            return ExitCode::MissingPayload;
+        }
+        return ExitCode::Success;
+    }
+    // A package extracted by hand, or a Steam library that moved: Steam's command names the game
+    // folder, so follow it rather than refusing the launch.
+    if (!options.steamCommand.empty() && LoadPayloadManifest(root, manifest, error)) {
+        const fs::path steamRoot = GameRootFromSteamCommand(options.steamCommand);
+        if (!steamRoot.empty() && !CanonicalPathsEqual(steamRoot, BoundGameRoot(manifest))) {
+            log.W(L"Steam names another game folder (" + steamRoot.wstring() + L"); rebinding the package");
+            if (!BindPackage(root, steamRoot, log, error)) log.W(L"Rebind failed: " + error);
+        }
+    }
     if (!LoadPayloadManifest(root, manifest, error) || !VerifyPayload(root, manifest, log, error)) {
         log.W(L"Payload rejected: " + error);
         userMessage = L"The KakarotAccess package is incomplete or modified:\n" + error +
@@ -195,6 +230,11 @@ ExitCode Run(const Options& options, const fs::path& root, Logger& log, std::wst
         return ExitCode::MissingPayload;
     }
     log.W(L"Bound original executable: " + manifest.hostPath.wstring());
+
+    if (!options.verifyOnly && !options.quiet && !options.noUpdateCheck && !kTestBuild &&
+        OfferUpdate(manifest.packageVersion, BoundGameRoot(manifest), log)) {
+        return ExitCode::Success;
+    }
 
     // The HD binding the packager recorded must be the one this launcher derives, or the package's
     // profiles (Apps-HD\...\AppConfig.json) would describe a different executable than we start.

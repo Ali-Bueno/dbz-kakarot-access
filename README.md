@@ -35,17 +35,19 @@ changing how the game plays for everyone else.
 
 ## Installation and Steam launch
 
-[Build the Reloaded package](BUILD.md) for your Steam library path. The package includes the native launcher, Reloaded II, PRISM, language files, and cue sounds.
-
-1. Extract the built package into a writable directory. Keep the package files together.
-2. If you have the previous UE4SS build active for this game, use its uninstall instructions or move its verified loader files into a backup while the game is closed. The native launcher checks for a conflicting active proxy beside the selected game.
-3. In Steam, open the game's **Properties** and set **Launch Options** to the quoted full path of the launcher followed by `--steam %command%`.
+1. Download **[KakarotAccessInstaller.exe](https://github.com/Ali-Bueno/dbz-kakarot-access/releases/latest/download/KakarotAccessInstaller.exe)** and run it. It finds the game in your Steam libraries (or use **Browse**).
+2. Choose **Install**. The installer puts the mod in a `KakarotAccess` folder inside the game folder and removes everything the previous UE4SS version installed (UE4SS and its `Mods` folder), because the two cannot run together.
+3. It then asks whether Steam's **Play** button should start the game with the mod. If you agree, it closes Steam, sets the game's **Launch Options** and opens Steam again. The option it sets is:
 
    ```text
-   "C:\Games\KakarotAccess\KakarotAccess-Launcher.exe" --steam %command%
+   "<game folder>\KakarotAccess\KakarotAccess-Launcher.exe" --steam %command%
    ```
 
-4. Launch from Steam and choose Original or HD. With Steam running, you can also open `KakarotAccess-Launcher.exe` directly for Original or pass `--hd` for HD.
+4. Press **Play** in Steam and choose Original or HD.
+
+**Updates:** when a new version is out, the launcher asks before starting the game. If you agree, the installer updates the mod and starts the game again from Steam; your settings in `UserData` are kept. Run the installer again at any time to update, reinstall or uninstall (uninstalling also clears the launch option).
+
+**By hand:** extract `KakarotAccess.zip` from the [latest release](https://github.com/Ali-Bueno/dbz-kakarot-access/releases/latest) into the game folder, remove the old UE4SS files (`dwmapi.dll`, `UE4SS.dll` and the `Mods` folder in `AT\Binaries\Win64`), and set the launch option above. The first launch from Steam adapts the package to your game folder. To build it yourself, see [BUILD.md](BUILD.md).
 
 Press **F8** in the game to check the screen-reader connection. The package stores mod preferences in `UserData/config.txt` and diagnostics in `Logs`.
 

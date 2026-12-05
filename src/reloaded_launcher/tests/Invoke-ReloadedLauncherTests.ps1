@@ -414,6 +414,29 @@ Test-Case 'release launcher routes Steam HD/original wrappers but refuses the fi
     Assert-True ($code -eq 11) "--hd with the fixture HD image returned $code"
     Assert-True ((Get-Content -LiteralPath (Join-Path $package 'Logs\launcher.log') -Raw) -match 'Route hd .*Host rejected|Host rejected') '--hd log lacks the host rejection'
 }
+Test-Case 'release launcher: --bind moves the package to another game folder and back' {
+    $root = New-Variant 'bind'
+    foreach ($name in @($contract.package.payloadManifest, "$($contract.package.reloadedDirectory)\Apps\$($contract.host.appId)\AppConfig.json",
+                        "$($contract.package.reloadedDirectory)\$($contract.host.hd.appsDirectory)\$($contract.host.appId)\AppConfig.json")) {
+        $path = Join-Path $root $name
+        Set-PackageFile -Path $path -Bytes ([IO.File]::ReadAllBytes($path))   # own copy, not the shared hard link
+    }
+    $moved = Copy-LinkedPackage -Source $game -Destination (Join-Path $WorkRoot 'moved game folder')
+    $code = Invoke-Launcher -Root $root -Arguments @('--bind', $moved)
+    Assert-True ($code -eq 0) "bind returned $code"
+    $payload = Get-Content -LiteralPath (Join-Path $root $contract.package.payloadManifest)
+    Assert-True ($payload[2] -eq "host`t$(Join-Path $moved ($fixtureHost.Substring($game.Length).TrimStart('\')))") "host line: $($payload[2])"
+    $config = Get-Content -Raw -LiteralPath (Join-Path $root "$($contract.package.reloadedDirectory)\$($contract.host.hd.appsDirectory)\$($contract.host.appId)\AppConfig.json")
+    Assert-True ($config.Contains(($moved -replace '\\', '\\'))) 'HD profile does not name the new folder'
+    # The payload still verifies: the fixture host is refused for its hash (11), not the package (12).
+    $code = Invoke-Launcher -Root $root -Arguments @('--verify', '--quiet')
+    Assert-True ($code -eq 11) "verify after bind returned $code"
+    $code = Invoke-Launcher -Root $root -Arguments @('--bind', $game)
+    Assert-True ($code -eq 0) "bind back returned $code"
+    $code = Invoke-Launcher -Root $root -Arguments @('--bind', (Join-Path $WorkRoot 'not a game'))
+    Assert-True ($code -eq 12) "bind to a folder without the game returned $code"
+    Assert-True ((Get-Content -LiteralPath (Join-Path $root $contract.package.payloadManifest))[2] -eq "host`t$fixtureHost") 'a refused bind changed the package'
+}
 Test-Case 'release launcher: --hd and --steam are exclusive' {
     $code = Invoke-Launcher -Root $package -Arguments @('--verify', '--quiet', '--hd', '--steam', $hdWrapper)
     Assert-True ($code -eq 10) "expected 10 InvalidArguments, got $code"

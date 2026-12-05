@@ -156,7 +156,7 @@ try {
     $compile = "call `"$vcvars`" >nul 2>&1 && cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /WX /permissive- " +
         "/DUNICODE /D_UNICODE /guard:cf /I`"$work`" /Fo`"$work\\`" $($sources -join ' ') /Fe`"$exe`" " +
         "/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED `"/MANIFESTUAC:level='asInvoker' uiAccess='false'`" " +
-        "/DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf user32.lib shell32.lib advapi32.lib bcrypt.lib ole32.lib"
+        "/DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf user32.lib shell32.lib advapi32.lib bcrypt.lib ole32.lib winhttp.lib"
     $output = cmd /c $compile 2>&1
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) {
         $output | ForEach-Object { Write-Host $_ }

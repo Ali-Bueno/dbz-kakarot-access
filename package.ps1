@@ -721,7 +721,8 @@ function Test-KakarotReloadedPackage {
 }
 
 function New-DeterministicZip {
-    param([string] $Root, [string] $Destination)
+    # -Prefix puts every entry under one folder (the release zip extracts into the game folder).
+    param([string] $Root, [string] $Destination, [string] $Prefix = '')
     Add-Type -AssemblyName System.IO.Compression
     $files = Get-PackageFiles -Root $Root
     $stream = New-Object IO.FileStream($Destination, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
@@ -730,7 +731,7 @@ function New-DeterministicZip {
         try {
             $timestamp = New-Object DateTimeOffset(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
             foreach ($relative in $files.Keys) {
-                $entry = $archive.CreateEntry($relative.Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
+                $entry = $archive.CreateEntry($Prefix + $relative.Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
                 $entry.LastWriteTime = $timestamp
                 $source = [IO.File]::OpenRead($files[$relative])
                 try { $target = $entry.Open(); try { $source.CopyTo($target) } finally { $target.Dispose() } }

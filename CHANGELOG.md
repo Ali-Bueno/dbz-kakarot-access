@@ -2,8 +2,11 @@
 
 ---
 
-## Unreleased
+## 0.2.0 - 2026-12-05
 
+- **Installer**: installs the mod in a `KakarotAccess` folder inside the game folder and removes the old UE4SS version (UE4SS and its `Mods` folder). With your agreement it closes Steam, sets the launch option `"<game>\KakarotAccess\KakarotAccess-Launcher.exe" --steam %command%` and opens Steam again. Uninstalling clears the option.
+- **Updates**: before starting the game the launcher checks for a newer release and asks. If you agree, the installer updates the mod (keeping `UserData`) and starts the game again from Steam.
+- The package adapts itself to your game folder: the installer binds it, and a launch from Steam rebinds it if the game moved.
 - Ported KakarotAccess to native C++ on Reloaded II for Steam Original and HD. Both editions use the same Steam launch option.
 - Replaced the Lua scripts, bridges, and UE4SS packaging tools with the native menu, dialogue, navigation, speech, and input modules. Language files and audio cues ship as editable resources.
 - Preserved the Latin American Spanish overlay and saved language setting in the native reader.
