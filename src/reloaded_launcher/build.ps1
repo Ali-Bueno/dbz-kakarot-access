@@ -153,7 +153,7 @@ try {
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $launcherRoot 'src') -Filter '*.cpp' |
         Sort-Object Name | ForEach-Object { '"' + $_.FullName + '"' })
     $exe = Join-Path $work 'KakarotAccess-Launcher.exe'
-    $compile = "call `"$vcvars`" >nul 2>&1 && cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /WX /permissive- " +
+    $compile = "call `"$vcvars`" >nul 2>&1 && cl /nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /permissive- " +
         "/DUNICODE /D_UNICODE /guard:cf /I`"$work`" /Fo`"$work\\`" $($sources -join ' ') /Fe`"$exe`" " +
         "/link /SUBSYSTEM:WINDOWS /MANIFEST:EMBED `"/MANIFESTUAC:level='asInvoker' uiAccess='false'`" " +
         "/DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf user32.lib shell32.lib advapi32.lib bcrypt.lib ole32.lib winhttp.lib"

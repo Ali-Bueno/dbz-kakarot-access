@@ -153,6 +153,14 @@ bool Download(const std::wstring& userAgent, const wchar_t* path, const fs::path
     return WriteUtf8FileAtomic(target, body);
 }
 
+// A folder without its trailing separator (a drive root keeps it). Needed both to substitute paths
+// consistently and to quote one on a command line, where `\"` would escape the closing quote.
+fs::path WithoutTrailingSeparator(const fs::path& path) {
+    std::wstring text = path.lexically_normal().wstring();
+    while (text.size() > 3 && (text.back() == L'\\' || text.back() == L'/')) text.pop_back();
+    return fs::path(text);
+}
+
 }  // namespace
 
 fs::path GameRootFromSteamCommand(const fs::path& steamCommand) {
@@ -183,13 +191,8 @@ bool BindPackage(const fs::path& root, const fs::path& gameRoot, Logger& log, st
     if (!LoadPayloadManifest(root, manifest, error)) return false;
     // Compare and substitute folders without a trailing separator: the resolved root ends in one,
     // a command-line argument usually does not, and a mismatch would eat the separator in AppConfig.
-    const auto bare = [](fs::path path) {
-        std::wstring text = path.lexically_normal().wstring();
-        while (text.size() > 3 && (text.back() == L'\\' || text.back() == L'/')) text.pop_back();
-        return fs::path(text);
-    };
-    const fs::path oldRoot = bare(BoundGameRoot(manifest));
-    const fs::path newRoot = bare(fs::absolute(gameRoot));
+    const fs::path oldRoot = WithoutTrailingSeparator(BoundGameRoot(manifest));
+    const fs::path newRoot = WithoutTrailingSeparator(fs::absolute(gameRoot));
     const fs::path relative = manifest.hostPath.lexically_normal().lexically_relative(oldRoot);
     if (relative.empty() || relative.begin()->wstring() == L"..") {
         error = L"the package's host binding is not inside its game folder: " + manifest.hostPath.wstring();
@@ -339,7 +342,7 @@ bool OfferUpdate(const std::wstring& installedVersion, const fs::path& gameRoot,
     const fs::path installer = fs::path(temp) / L"KakarotAccessUpdate" / L"KakarotAccessInstaller.exe";
     bool started = false;
     if (Download(userAgent, kInstallerPath, installer, log)) {
-        std::wstring command = L"\"" + installer.wstring() + L"\" --update \"" + gameRoot.wstring() +
+        std::wstring command = L"\"" + installer.wstring() + L"\" --update \"" + WithoutTrailingSeparator(gameRoot).wstring() +
                                L"\" --wait-pid " + std::to_wstring(GetCurrentProcessId());
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
