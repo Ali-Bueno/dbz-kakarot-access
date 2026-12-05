@@ -36,6 +36,7 @@ notes are the evidence behind them.
 | [NPC names](dbz-kakarot-npc-names.md) | The resolver: feed `GetCharacterName` the **speakerID**, not the bare code — localized names for everyone |
 | [Item names](dbz-kakarot-item-names.md) | Naming collectibles / Dragon Balls: the chain is mapped, the last hop is untested |
 | [UE4SS screen-reader template](ue4ss-screenreader-template.md) | The reusable PRISM bridge, for the next UE4SS game |
+| [Reloaded-II port evaluation](reloaded-port-evaluation.md) | Moving off UE4SS: what buu420 published (no Kakarot port; Sparking Instinct is native C++ via Reloaded-II, no license), what carries over, suggested path |
 | [SparkingZero reference scope](sparkingzero-reference-scope.md) | Reuse its bridge only — not its hooking/polling design; and why its adapter-free menu architecture cannot work on this game's empty UI base classes |
 
 ## Solved subsystems (the offsets and the technique that found them)
