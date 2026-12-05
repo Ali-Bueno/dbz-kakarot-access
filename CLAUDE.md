@@ -5,6 +5,8 @@
 > *how* lives in [the reference library](reference/README.md) and the engineering ground rules in
 > [`PRINCIPLES.md`](PRINCIPLES.md). Other docs cite these sections by number (§1–§12): keep them stable.
 
+For the current KakarotAccess mod, follow [the native Reloaded II build](BUILD.md). The UE4SS material below applies to historical builds and other projects.
+
 ## Goal
 
 Make **[GAME NAME]** completable start to finish by a blind player, with the same mechanical and

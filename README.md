@@ -11,10 +11,8 @@ changing how the game plays for everyone else.
 > controller, and the game itself plays far better with one. Keyboard shortcuts exist as extra
 > conveniences, but they are **not** a full substitute. Plug in a controller before you play.
 
-> ### ⚠️ Launch the **normal** version on Steam
-> When you start the game, Steam asks which version to play — **DRAGON BALL Z: KAKAROT HD** and the
-> normal version. The mod only works with the **normal** version, so always choose that one. Tick
-> **"Do not ask again"** in the chooser so Steam launches straight into it every time.
+> ### Steam Original and HD
+> Choose either supported edition in Steam. Both launch through the same native Reloaded II mod.
 
 - **Screen-reader output** via **PRISM** (works with NVDA, JAWS and Windows SAPI).
 - **Braille display support** — every spoken line also goes to a refreshable braille display,
@@ -26,44 +24,30 @@ changing how the game plays for everyone else.
 - **Translatable menus and announcements** — editable text files in 13 languages,
   cutscene descriptions included; Spanish follows the game's Spain / Latin America split.
 
-> Engine: Unreal Engine 4.21 · Loader: **UE4SS** · Screen reader: **PRISM**
+> Engine: Unreal Engine 4.21 / 4.27 · Loader: **Reloaded II** · Screen reader: **PRISM**
 
 ---
 
 ## Requirements
 
-- **DRAGON BALL Z: KAKAROT** (Steam).
-- A **controller** (still recommended — see above). Keyboard support is growing: the button-config
-  screen now reads your actual keyboard keys, and the radar target picker can be driven entirely
-  from the keyboard (see Controls). The config menu and the status sheet still want a pad.
-- A **screen reader** running on Windows — NVDA, JAWS, or the built-in SAPI voice.
-- **UE4SS** (the Unreal script loader) — the installer sets this up for you.
+- **DRAGON BALL Z: KAKAROT** on Steam for Windows x64. The launcher verifies the supported Original (UE 4.21) and HD (UE 4.27) binaries.
+- An XInput-compatible controller and your usual screen reader.
 
-You don't need to install PRISM, Tolk or any voice separately: the mod ships its own screen-reader
-bridge and talks to whatever screen reader you already use.
+## Installation and Steam launch
 
----
+[Build the Reloaded package](BUILD.md) for your Steam library path. The package includes the native launcher, Reloaded II, PRISM, language files, and cue sounds.
 
-## Installation
+1. Extract the built package into a writable directory. Keep the package files together.
+2. If you have the previous UE4SS build active for this game, use its uninstall instructions or move its verified loader files into a backup while the game is closed. The native launcher checks for a conflicting active proxy beside the selected game.
+3. In Steam, open the game's **Properties** and set **Launch Options** to the quoted full path of the launcher followed by `--steam %command%`.
 
-### Recommended — the installer
+   ```text
+   "C:\Games\KakarotAccess\KakarotAccess-Launcher.exe" --steam %command%
+   ```
 
-Download **KakarotAccessInstaller.exe** from the
-[latest release](https://github.com/Ali-Bueno/dbz-kakarot-access/releases/latest), run it, and press
-**Install**. It finds your game folder automatically, downloads the latest version, sets up UE4SS and
-the mod, and tells you when it's done. Then launch the game from Steam — you should hear
-*"Kakarot accessibility online."*
+4. Launch from Steam and choose Original or HD. With Steam running, you can also open `KakarotAccess-Launcher.exe` directly for Original or pass `--hd` for HD.
 
-The installer can also update the mod, pick an older version, or cleanly uninstall (your game saves
-are never touched).
-
-### Manual install
-
-See [BUILD.md](BUILD.md) for the exact layout
-(`…\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\Mods\KakarotAccess\`) and how to enable the mod in
-`mods.txt`.
-
----
+Press **F8** in the game to check the screen-reader connection. The package stores mod preferences in `UserData/config.txt` and diagnostics in `Logs`.
 
 ## What works
 
@@ -106,19 +90,11 @@ See [BUILD.md](BUILD.md) for the exact layout
 
 ---
 
-## Not yet supported (coming)
+## Coverage and limitations
 
-These parts of the game aren't accessible yet — they're on the roadmap:
+The native build includes menu, story, radar, racing, fishing, and audio-description readers. Live verification is tracked by build and game context in [STATUS.md](STATUS.md).
 
-- **Encyclopedia Z** menu.
-- **Baseball** minigame.
-- **Story** menu.
-- **Talking to your party / group members** while in a town or village.
-- Story/battle **results** numeric values (still being decoded).
-- Final polish on the **character status sheet**, **episode title cards** and the **Companions**
-  radar category.
-
-If something you need isn't listed, let me know (see the links at the bottom).
+The title, save-slot and system menus, the HD transfer dialog, and gameplay guidance use edition-specific bindings. The checked walking replay covered Gohan's Survival Skills marker and the handoff to a live dinosaur in HD. Hunt completion, live NPC interactions, additional side quests, and Dragon Ball pickups require more gameplay verification.
 
 ---
 
@@ -159,7 +135,7 @@ Handy shortcuts that mirror or complement the controller — not required to pla
 | **F2** | Read the on-screen button-help bar |
 | **Ctrl+F2** | Toggle automatic button-help announcements |
 | **F3** | Toggle the navigation radar |
-| **Shift+F3** | Toggle NavMesh route guidance |
+| **Shift+F3** | Switch between checked guidance and direct bearing |
 | **V** | Open / close the radar **target picker** (the R3 menu, from the keyboard) |
 | **↑ / ↓** (picker open) | Move through targets (nearest first) |
 | **← / →** (picker open) | Previous / next category |
@@ -174,11 +150,8 @@ Handy shortcuts that mirror or complement the controller — not required to pla
 | **Ctrl+F8** | Silence speech immediately |
 | **F11 / Shift+F11** | Next / previous stat block on the status sheet |
 | **Ctrl+M** | Toggle the menu reader on/off |
-| **Ctrl+Shift+R** | Reload the mod (useful after editing a translation file) |
 
-While the radar picker is open the game does not receive your keystrokes at all — the same thing
-the mod already did with the controller — so plain, unmodified keys are safe here even where the
-game uses them itself (V is the skill palette by default, the arrows are mount/dismount).
+While the picker owns focus, the mod handles the navigation keys it uses.
 
 ---
 
@@ -200,79 +173,17 @@ Open the in-game config menu with **L3 + R3** in the overworld:
 
 ### Translating the mod
 
-Every spoken line comes from a plain-text file under
-`…\Mods\KakarotAccess\Scripts\lang\<code>.txt` (`en es fr de it pt ru pl ja ko zh ar th`). Edit the
-value on the right of each `key = value` line, keep the `%s` / `%d` placeholders, and save as UTF-8.
-Changes apply on the next launch (or instantly with **Ctrl+Shift+R** in-game). If a line is missing
-it falls back to English, so you can't break it. See `lang/README.txt` for the full rules.
-
----
-
-## Known limitations
-
-- **Skill Tree**: jumping straight to a level-2/3 node without visiting its level-1 node first won't
-  be reported as locked.
-- See *Not yet supported* above for the systems still being worked on.
-
----
+Open the appropriate UTF-8 language file in the package under `Reloaded-II/Mods/KakarotAccess/Resources/lang`. Keep the message keys and format placeholders intact. Restart the game to load edits. See the [translation guide](mod/KakarotAccess/Resources/lang/README.txt).
 
 ## Reporting a crash
 
-> **If the game just crashed, don't start it again yet.** Copy two files first — starting the
-> game erases both. The short version:
->
-> 1. Copy `UE4SS.log` and `Mods\KakarotAccess\Scripts\crash_trail.bin` somewhere safe.
-> 2. Now start the game once, quit normally, and copy the **new** `UE4SS.log` too.
-> 3. Send the three files. The details are below.
-
-If the game closes on its own, **two small files tell us almost everything** — and without them a
-crash report can only be guessed at. Please send them along with your report.
-
-**The files**, both in your game folder, next to the game's executable:
-
-```
-…\steamapps\common\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\UE4SS.log
-…\steamapps\common\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\Mods\KakarotAccess\Scripts\crash_trail.bin
-```
-
-The quickest way to get there: press <kbd>Windows</kbd>+<kbd>R</kbd>, paste the path below, and
-press Enter — the folder opens with `UE4SS.log` in it, and `crash_trail.bin` is inside its
-`Mods` → `KakarotAccess` → `Scripts` subfolder.
-
-```
-%ProgramFiles(x86)%\Steam\steamapps\common\DRAGON BALL Z KAKAROT\AT\Binaries\Win64
-```
-
-(If Steam is on another drive, open the game's folder from Steam: *Library → right-click DRAGON
-BALL Z KAKAROT → Manage → Browse local files*, then go into `AT`, `Binaries`, `Win64`.)
-
-**The order matters, because both files are wiped the next time the game starts:**
-
-1. **Right after the crash — before starting the game again — copy `UE4SS.log` and
-   `crash_trail.bin` somewhere safe** (your desktop is fine). `UE4SS.log` records which screen the
-   reader was on as you played, up to the moment it stopped. `crash_trail.bin` is the mod's little
-   flight recorder: the last things it did, in the final fraction of a second. It is a small
-   (32 KB) file and it is **reset on the next launch**, so relaunching first loses it.
-2. **Then start the game once more and quit normally.** On that launch the mod reads the flight
-   recorder and writes it into the new `UE4SS.log`, under *PREVIOUS SESSION ENDED HERE*, in plain
-   readable text. Copy that new `UE4SS.log` too.
-3. **Send us all three files.**
-
-None of them contains personal information beyond your game folder's path.
-
-**Also useful, if it exists:** Windows may have written a crash report to
-`%LOCALAPPDATA%\AT\Saved\Crashes\` — if there is a folder there with a recent date, zip it up
-too.
-
-**What to tell us:** what you were doing (which menu, or free roam), whether it had been running
-long, and whether it is repeatable. Report on
-[GitHub Issues](https://github.com/Ali-Bueno/dbz-kakarot-access/issues) or the Discord below.
+Save `Logs/launcher.log` and `Logs/KakarotAccess.Reloaded.log` from the package. Include the edition, mod version, and the menu or action you were using. Review the logs before sharing them because they can contain local installation paths. [GitHub Issues](https://github.com/Ali-Bueno/dbz-kakarot-access/issues)
 
 ---
 
 ## Links & community
 
-- **Latest release:** https://github.com/Ali-Bueno/dbz-kakarot-access/releases/latest
+- [Release history](https://github.com/Ali-Bueno/dbz-kakarot-access/releases)
 - **Discord:** https://discord.gg/TDBvUxeRX
 - **Ko-fi (support the mod):** https://ko-fi.com/alibueno
 
@@ -295,8 +206,7 @@ If this mod is useful to you, you can support my work with a one-time tip on Ko-
 
 Build, architecture and iteration details are in [BUILD.md](BUILD.md). The reusable accessibility
 playbook and the reverse-engineering reference library live in [CLAUDE.md](CLAUDE.md),
-[PRINCIPLES.md](PRINCIPLES.md) and [`reference/`](reference/). Developer/diagnostic keybinds are
-compiled out of releases (see `build_flags.lua` + `package.ps1`).
+[PRINCIPLES.md](PRINCIPLES.md) and [`reference/`](reference/). See the [launcher contract](src/reloaded_launcher/README.md) for the supported profiles and packaging tests.
 
 ## License
 

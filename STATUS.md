@@ -1,5 +1,15 @@
 # STATUS — Dragon Ball Z Kakarot
 
+## Native Reloaded II conversion
+
+- Build and package the C++ reader with [BUILD.md](BUILD.md). Steam Original and HD have separate executable bindings in the same package. The native runtime reads UI and gameplay state, uses PRISM for speech and braille, and plays the radar and guidance cues.
+- The review package passed 21 native suites, 54 launcher checks, and Steam preflight in both editions. The archive contains the native reader, launcher, and resources.
+- The previous native HD playtest reached Gohan's Survival Skills objective marker on foot and acquired the live dinosaur for guidance. Hunt completion, NPC interaction range, Dragon Ball pickup, and a full menu and speech pass need live verification on the review build.
+
+## Previous UE4SS status
+
+The entries below record the previous runtime's release and gameplay evidence.
+
 > Per-mod status ledger / dashboard. Open this first when resuming the mod so progress isn't
 > re-derived from the code each session. Keep it short — a dashboard, not docs. Update the **Next
 > step** line and the section table whenever you finish a chunk. Derive every value from the game's

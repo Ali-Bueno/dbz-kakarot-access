@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Ported KakarotAccess to native C++ on Reloaded II for Steam Original and HD. Both editions use the same Steam launch option.
+- Replaced the Lua scripts, bridges, and UE4SS packaging tools with the native menu, dialogue, navigation, speech, and input modules. Language files and audio cues ship as editable resources.
+- Preserved the Latin American Spanish overlay and saved language setting in the native reader.
+
 **Third player report of November 19.** Far tracking, drones and patrol hordes (listed as enemy
 groups) are confirmed working. The area map and tough training were checked in the game; the rest
 has not been played yet.

@@ -1,0 +1,235 @@
+#include "inventory.h"
+#include "keyhelp.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace kakarot::native {
+namespace {
+
+struct InventoryLayout {
+    std::uint32_t list, selection, records, main_text, tab_title, detail_title;
+    std::array<std::uint32_t, 6> detail;
+};
+
+constexpr InventoryLayout original_inventory{
+    0x3e8, 0x618, 0x3f0, 0x4f0, 0x3b0, 0x540,
+    {0x548, 0x528, 0x530, 0x558, 0x550, 0x560}
+};
+// HD's category commit (0x1e3ffb0), list painter (0x1e79350) and detail
+// painter (0x1e52930) establish these members independently of Original.
+constexpr InventoryLayout hd_inventory{
+    0x420, 0x650, 0x428, 0x530, 0x3e8, 0x578,
+    {0x580, 0x560, 0x568, 0x590, 0x588, 0x598}
+};
+
+struct DisplaySelection {
+    NameId painted_item;
+    std::int32_t selected_tab;
+    std::int32_t applied_tab;
+};
+
+struct DisplayItem {
+    NameId name;
+    std::int32_t flags;
+    std::uint8_t type;
+    std::array<std::byte, 3> padding1;
+    UnrealArray label;
+    std::array<std::byte, 64> values;
+    std::int32_t quantity;
+    std::byte padding2;
+    std::uint8_t show_quantity;
+    std::array<std::byte, 2> padding3;
+};
+static_assert(sizeof(DisplayItem) == 0x68);
+static_assert(offsetof(DisplayItem, type) == 0xc);
+static_assert(offsetof(DisplayItem, label) == 0x10);
+static_assert(offsetof(DisplayItem, quantity) == 0x60);
+static_assert(offsetof(DisplayItem, show_quantity) == 0x65);
+
+struct DisplayItems {
+    UnrealArray visible;
+    std::int32_t selected;
+};
+
+bool valid_string(const UnrealArray& string)
+{
+    return string.data >= 0x10000 && string.data % 8 == 0 && string.count >= 2 &&
+        string.count <= 1024 && string.capacity >= string.count && string.capacity <= 4096;
+}
+
+std::string paint_text(Ui& ui, const ObjectRef& owner, std::uint32_t offset,
+                       std::uint32_t main_text)
+{
+    const auto wrapper = ui.capture(ui.raw<std::uintptr_t>(owner, offset).value_or(0));
+    if (!ui.rendered(wrapper)) return {};
+    const auto text = ui.capture(ui.raw<std::uintptr_t>(wrapper, main_text).value_or(0));
+    if (ui.kind(text) != "CFUIMultiLineTextBox" || !ui.rendered(text)) return {};
+    return ui.property_text(text, "Text");
+}
+
+std::string copy_list_line(Ui& ui, const ObjectRef& widget, Focus& focus)
+{
+    const auto index = ui.cursor(widget, "GetSelectValue");
+    if (!index || *index < 0) return {};
+    const auto rows = ui.children(widget, "ListPlateCtn");
+    if (static_cast<std::size_t>(*index) >= rows.size()) return {};
+    const auto& row = rows[*index];
+    if (!ui.rendered(row)) return {};
+    auto text = ui.first_text(row, {"TxtName", "Txt_List"});
+    if (text.empty()) return {};
+    focus.value = ui.first_text(row, {"TxtNum", "Txt_Num"});
+    focus.selection_key = std::to_string(*index);
+    return text;
+}
+
+// Each supported Shipping executable is matched by hash at startup. Read
+// the committed copy used for the selected tab's displayed rows.
+Focus display_items(const ReadContext& context, Unreal421& engine, const ObjectRef& host,
+                    const ObjectRef& list, const InventoryLayout& layout)
+{
+    auto& ui = context.ui;
+    Focus focus{host};
+    if (!list || ui.raw<std::uintptr_t>(host, layout.list) != list.address) return focus;
+    const auto selection = ui.raw<DisplaySelection>(host, layout.selection);
+    const auto header = ui.raw<DisplayItems>(list, layout.records);
+    if (!selection || !header || selection->selected_tab < 0 || selection->selected_tab > 4 ||
+        selection->selected_tab != selection->applied_tab) return focus;
+    const auto& records = header->visible;
+    if (records.data < 0x10000 || records.data % 8 != 0 || records.count < 1 ||
+        records.count > 4096 || records.capacity < records.count || records.capacity > 8192 ||
+        header->selected < 0 || header->selected >= records.count) return focus;
+    const auto selected = records.data + std::uintptr_t(header->selected) * sizeof(DisplayItem);
+    const auto item = read<DisplayItem>(selected);
+    if (!item || !valid_string(item->label) || item->show_quantity > 1) return focus;
+    const bool has_quantity = item->type != 0 && item->show_quantity == 1;
+    if (has_quantity && (item->quantity < 0 || item->quantity > 1'000'000'000)) return focus;
+    auto label = engine.string_at(selected + offsetof(DisplayItem, label));
+    if (label.empty() || label.find('\0') != std::string::npos) return focus;
+
+    const auto tab = paint_text(ui, list, layout.tab_title, layout.main_text);
+    std::string detail;
+    if (item->type && selection->painted_item.index == item->name.index &&
+        selection->painted_item.number == item->name.number &&
+        speak_text(paint_text(ui, host, layout.detail_title, layout.main_text)) == speak_text(label)) {
+        for (const auto offset : layout.detail) {
+            detail = phrase({detail, paint_text(ui, host, offset, layout.main_text)});
+        }
+    }
+
+    const auto selection_after = ui.raw<DisplaySelection>(host, layout.selection);
+    const auto header_after = ui.raw<DisplayItems>(list, layout.records);
+    const auto item_after = read<DisplayItem>(selected);
+    if (!selection_after || !header_after || !item_after ||
+        std::memcmp(&*selection, &*selection_after, sizeof(DisplaySelection)) != 0 ||
+        std::memcmp(&header->visible, &header_after->visible, sizeof(UnrealArray)) != 0 ||
+        header->selected != header_after->selected ||
+        std::memcmp(&*item, &*item_after, sizeof(DisplayItem)) != 0 ||
+        ui.raw<std::uintptr_t>(host, layout.list) != list.address ||
+        engine.string_at(selected + offsetof(DisplayItem, label)) != label) return focus;
+
+    focus.screen = phrase({context.language.start_list(2), tab});
+    focus.item = std::move(label);
+    if (has_quantity) focus.value = std::to_string(item->quantity);
+    focus.detail = std::move(detail);
+    focus.selection_key = std::to_string(selection->selected_tab) + "/" +
+        std::to_string(header->selected) + "/" + std::to_string(item->name.index) + "/" +
+        std::to_string(item->name.number);
+    return focus;
+}
+
+std::string format_level(std::string text, std::string_view old_level, std::string_view new_level)
+{
+    if (const auto first = text.find("%s"); first != std::string::npos) {
+        text.replace(first, 2, old_level);
+        if (const auto second = text.find("%s", first + old_level.size()); second != std::string::npos)
+            text.replace(second, 2, new_level);
+        return text;
+    }
+    return phrase({old_level, new_level});
+}
+
+}
+
+Focus Inventory::items(const ReadContext& context)
+{
+    auto& ui = context.ui;
+    const auto host = ui.first_on_screen("Start_Item_C");
+    if (!host) return {};
+    const auto list = ui.child(host, "Xmenu_List00");
+    return display_items(context, engine_, host, list, ui.hd() ? hd_inventory : original_inventory);
+}
+
+Focus Inventory::use_item(const ReadContext& context)
+{
+    auto& ui = context.ui;
+    const auto host = ui.first_on_screen("Start_Item_C");
+    if (!host) return {};
+    ObjectRef selected;
+    for (const auto& row : ui.children(host, "WL_Start_Party_Bars")) {
+        if (!ui.rendered(row)) continue;
+        if (selected) return {};
+        selected = row;
+    }
+    const auto name = ui.first_text(selected, {"Txt_Name01"});
+    if (name.empty()) return {};
+    const auto level = ui.first_text(selected, {"Txt_Lv01"});
+    const auto next = ui.first_text(selected, {"Txt_Lv02"});
+    const auto preview = !level.empty() && !next.empty()
+        ? format_level(context.language.text("itemuse_levelup"), level, next) : level;
+    return Focus{host, context.language.text("itemuse_prompt"), name, preview};
+}
+
+Focus Inventory::dragon_balls(const ReadContext& context)
+{
+    auto& ui = context.ui;
+    const auto host = ui.first_on_screen("AT_UIStartDragonBallMenu");
+    if (!host) return {};
+    const auto list = ui.child(host, "UICmn00MenuList");
+    Focus focus{host};
+    focus.item = copy_list_line(ui, list, focus);
+    if (!focus.item.empty()) focus.screen = context.language.start_list(1);
+    return focus;
+}
+
+Focus Inventory::palette(const ReadContext& context, OptionsMenus& options)
+{
+    auto& ui = context.ui;
+    const auto host = ui.first_on_screen("Start_Item_Customize_C");
+    if (!host || ui.visibility(host) != 0) return {};
+    const auto path = ui.path(host);
+    if (path.empty()) return Focus{host};
+    std::vector<std::pair<std::string, ObjectRef>> rows;
+    for (const auto& row : ui.instances("Start_Item_Bar_C")) {
+        if (!ui.rendered(row)) continue;
+        auto row_path = ui.path(row);
+        if (!row_path.starts_with(path + '.') && !row_path.starts_with(path + ':')) continue;
+        rows.emplace_back(std::move(row_path), row);
+    }
+    std::ranges::sort(rows, {}, &std::pair<std::string, ObjectRef>::first);
+    const auto render = [&](const ObjectRef& row) {
+        auto name = ui.first_text(row, {"Txt_List"});
+        if (name.empty()) return name;
+        if (name.find_first_not_of("-_ ") == std::string::npos || name == "—" || name == "–")
+            name = context.language.text("empty_socket");
+        const auto glyph = button_glyph(context, options, ui.child(row, "Xcmn_Btn_Plat"));
+        return phrase({glyph.caption, name, ui.first_text(row, {"Txt_Num"})});
+    };
+    unsigned marked = 0;
+    std::string selected;
+    std::string summary;
+    for (const auto& [name, row] : rows) {
+        const auto text = render(row);
+        if (text.empty()) continue;
+        summary = phrase({summary, text});
+        if (ui.rendered(ui.child(row, "Pnl_Curs_All"))) {
+            selected = text;
+            ++marked;
+        }
+    }
+    if (summary.empty()) return Focus{host};
+    return Focus{host, ui.first_text(host, {"Txt_Title"}), marked == 1 ? selected : summary,
+                 {}, ui.first_text(host, {"Txt_Msg"})};
+}
+
+}

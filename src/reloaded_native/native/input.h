@@ -1,0 +1,90 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+
+namespace kakarot::native {
+
+struct ControllerSnapshot {
+    bool connected{};
+    std::uint16_t buttons{};
+    std::uint16_t pressed{};
+    std::uint16_t released{};
+    std::uint8_t lt{};
+    std::uint8_t rt{};
+    float lx{};
+    float ly{};
+    float rx{};
+    float ry{};
+    std::uint32_t packet{};
+    std::uint64_t observed_at_ms{};
+};
+
+// One runtime thread owns lifecycle, leases and the single edge drain. The
+// game's input pump can produce samples independently of that thread.
+class Controller {
+public:
+    Controller() = default;
+    ~Controller();
+    Controller(const Controller&) = delete;
+    Controller& operator=(const Controller&) = delete;
+
+    bool start() noexcept;
+    void stop() noexcept;
+    ControllerSnapshot sample(bool foreground) noexcept;
+
+    bool pad_hooked() const noexcept;
+    bool keyboard_hooked() const noexcept;
+    // Renew only while the player's modal owns its input. Zero releases the
+    // matching lease immediately. Sampling alone never extends a lease.
+    bool block_pad(std::uint32_t milliseconds) noexcept;
+    bool block_keyboard(std::uint32_t milliseconds) noexcept;
+    void wake_world_map(std::uint32_t milliseconds) noexcept;
+    void release_controls() noexcept;
+
+private:
+    bool started_{};
+    bool foreground_{};
+};
+
+namespace input_detail {
+
+struct PadFrame {
+    std::uint32_t packet{};
+    std::uint16_t buttons{};
+    std::uint8_t lt{};
+    std::uint8_t rt{};
+    std::int16_t lx{};
+    std::int16_t ly{};
+    std::int16_t rx{};
+    std::int16_t ry{};
+};
+
+class PadCapture {
+public:
+    void record(PadFrame frame, std::uint64_t now_ms) noexcept;
+    void disconnect() noexcept;
+    ControllerSnapshot snapshot() const noexcept;
+    void take_edges(ControllerSnapshot& snapshot) noexcept;
+
+private:
+    bool begin_write(std::uint32_t& sequence) noexcept;
+    std::atomic<std::uint32_t> sequence_{};
+    std::atomic<std::uint64_t> levels_{};
+    std::atomic<std::uint64_t> sticks_{};
+    std::atomic<std::uint64_t> seen_{};
+    std::atomic<std::uint32_t> edges_{};
+};
+
+// A change in the game-facing state gets its own packet even when the physical
+// controller hasn't published a new packet.
+class PadPacketSequence {
+public:
+    std::uint32_t packet(std::uint32_t physical, unsigned mode) noexcept;
+
+private:
+    std::atomic<std::uint64_t> state_{};
+};
+
+}
+}

@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "name": "KakarotAccess-Reloaded",
+    "launcherName": "KakarotAccess-Launcher.exe",
+    "payloadManifest": "payload.sha256",
+    "packageManifest": "package-manifest.json",
+    "logsDirectory": "Logs",
+    "userDataDirectory": "UserData",
+    "runtimeDirectory": "Runtime\\dotnet\\x64",
+    "reloadedDirectory": "Reloaded-II",
+    "licensesDirectory": "LICENSES"
+  },
+  "mod": {
+    "id": "KakarotAccess",
+    "directory": "KakarotAccess",
+    "name": "KakarotAccess",
+    "author": "KakarotAccess contributors",
+    "description": "Screen-reader accessibility for DRAGON BALL Z: KAKAROT, Steam x64 original and HD executables.",
+    "nativeDll64": "KakarotAccess.Native.dll",
+    "requiredNativeExports": [
+      "ReloadedStart",
+      "KakarotAccessNativeRuntime"
+    ],
+    "nativeRuntime": {
+      "directory": "Resources",
+      "prismDll": "prism.dll",
+      "requiredResources": [
+        "lang/en.txt",
+        "sounds/beacon.wav",
+        "sounds/item.wav",
+        "sounds/enemy.wav",
+        "sounds/arrived.wav"
+      ],
+      "prismExports": [
+        "prism_init",
+        "prism_shutdown",
+        "prism_registry_create_best",
+        "prism_backend_free",
+        "prism_backend_name",
+        "prism_backend_speak",
+        "prism_backend_stop",
+        "prism_backend_set_rate",
+        "prism_backend_set_volume",
+        "prism_backend_set_pitch"
+      ]
+    }
+  },
+  "host": {
+    "appId": "at-win64-shipping.exe",
+    "appName": "DRAGON BALL Z: KAKAROT with KakarotAccess",
+    "label": "DRAGON BALL Z: KAKAROT (original)",
+    "executableName": "AT-Win64-Shipping.exe",
+    "gameRootRelativeToExecutableDirectory": "..\\..\\..",
+    "bootstrapLauncher": "AT.exe",
+    "bootstrapLauncherSha256": "5DD8071DC7E3ECD1FD94305DF56D7C87CA1423A8504136E99541FD3B75E8328E",
+    "bootstrapLauncherSize": 661064,
+    "launchArguments": "AT",
+    "machine": "AMD64",
+    "sha256": "8DDDFE8B35C6612B7755936675231D1C87F309245ABB6A878C6A80E97EDDA826",
+    "size": 99909192,
+    "engine": "UE4.21",
+    "steamAppId": 851850,
+    "routeVariable": "KAKAROT_ACCESS_HOST",
+    "hd": {
+      "label": "DRAGON BALL Z: KAKAROT HD (dlc\\Remaster)",
+      "appName": "DRAGON BALL Z: KAKAROT HD with KakarotAccess",
+      "appsDirectory": "Apps-HD",
+      "rootRelativeToGameRoot": "dlc\\Remaster",
+      "bootstrapLauncher": "dlc\\Remaster\\AT.exe",
+      "bootstrapLauncherSha256": "A8D264AE567A8FDA70FFC61C2ABDAA256A2FC235FD54ACBCB61874734AB90CA6",
+      "bootstrapLauncherSize": 430080,
+      "executable": "dlc\\Remaster\\AT\\Binaries\\Win64\\AT-Win64-Shipping.exe",
+      "sha256": "A06C71DB493EC8B218842BF58EC301F7B316360E5D95EEA416AE8C808FDB7962",
+      "size": 121276928,
+      "engine": "UE4.27",
+      "launchArguments": "AT",
+      "workingDirectory": "wrapperDirectory"
+    },
+    "legacyLoaderFiles": [
+      "UE4SS.dll",
+      "ue4ss\\UE4SS.dll"
+    ],
+    "legacyProxyNames": [
+      "dwmapi.dll",
+      "d3d9.dll",
+      "d3d10.dll",
+      "d3d11.dll",
+      "d3d12.dll",
+      "dxgi.dll",
+      "dinput8.dll",
+      "dsound.dll",
+      "opengl32.dll",
+      "version.dll",
+      "winhttp.dll",
+      "winmm.dll",
+      "xinput1_3.dll",
+      "xinput1_4.dll",
+      "xinput9_1_0.dll"
+    ]
+  },
+  "reloaded": {
+    "version": "1.30.3",
+    "release": {
+      "assetName": "Release.zip",
+      "url": "https://github.com/Reloaded-Project/Reloaded-II/releases/download/1.30.3/Release.zip",
+      "size": 24996341,
+      "sha256": "1DD59C2C4C609E4EC1CA3EFF851F083A0E15E046EF84D58081230F6DD7A159DE",
+      "sourceCodeUrl": "https://github.com/Reloaded-Project/Reloaded-II/tree/1.30.3",
+      "cacheFileName": "1DD59C2C4C609E4EC1CA3EFF851F083A0E15E046EF84D58081230F6DD7A159DE-Release.zip"
+    },
+    "license": {
+      "member": "LICENSE.txt",
+      "size": 52361,
+      "sha256": "3B0BEC0D74B18953F7BCB946A2B3203A9FADB45AE21E11FF4CC298B18CE5A1D9",
+      "packagedAs": "Reloaded-II-GPL-3.0.txt"
+    },
+    "portableMarker": "portable.txt",
+    "sharedHooks": {
+      "id": "reloaded.sharedlib.hooks",
+      "version": "1.16.3",
+      "asset": "Reloaded.Hooks.ReloadedII1.16.3.7z",
+      "url": "https://github.com/Sewer56/Reloaded.SharedLib.Hooks.ReloadedII/releases/download/1.16.3/Reloaded.Hooks.ReloadedII1.16.3.7z",
+      "size": 741775,
+      "sha256": "2B7C2E6118A3F1EB00A2E1E9105397B0D17A118A84596308C3A6A9FF3CB14B1B",
+      "license": {
+        "name": "Reloaded.Hooks.ReloadedII-LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/Sewer56/Reloaded.SharedLib.Hooks.ReloadedII/1.16.3/LICENSE",
+        "size": 7652,
+        "sha256": "E3A994D82E644B03A792A930F574002658412F62407F5FEE083F2555C5F23118"
+      },
+      "files": [
+        {
+          "path": "ModConfig.json",
+          "size": 1395,
+          "sha256": "ED086FA604A40472596638F549A541ED02B254F4B62AFB33E88C371DEE719CFD"
+        },
+        {
+          "path": "x64/FASM-LICENSE.TXT",
+          "size": 1820,
+          "sha256": "9732B336AA494898EDA6E1F20740ABD0236BA905653139B0F954B9776740261B"
+        },
+        {
+          "path": "x64/FASM.DLL",
+          "size": 112640,
+          "sha256": "8EDD78F35DFF3A3009A7D8E3E4F753880A694512E5C301101B0A3A838271DF0E"
+        },
+        {
+          "path": "x64/FASMX64.DLL",
+          "size": 116736,
+          "sha256": "2E3BA7479E764206008E1DCD7754ECA23E4F863EBEF3F15D3E1DF58BBEE55497"
+        },
+        {
+          "path": "x64/Iced.dll",
+          "size": 1159168,
+          "sha256": "D383921F7A3197BEA9E7C7A8A740DF5F0A6DF10E73BECD7F3B6E6120FE0DF11F"
+        },
+        {
+          "path": "x64/Reloaded.Assembler.dll",
+          "size": 28672,
+          "sha256": "AF966E00321217387B67ECEEE802FF0E61430031DD07238E31FB1D1E16FB4E7C"
+        },
+        {
+          "path": "x64/Reloaded.Assembler.targets",
+          "size": 393,
+          "sha256": "CDAF3554A608420878D896FDA73C3AF5967BA6BBDC9AFE9E92F4E2A8C2553E0C"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.Definitions.dll",
+          "size": 114688,
+          "sha256": "5122E69DDACF1F17E7CF2DC2B8D88080895AA9F3C2E375D794CBAE5B447F1CFA"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.dll",
+          "size": 126976,
+          "sha256": "185702CFA263BF0F49C118ECC834EFADDAA150602FF2DBFDC51A776FFA3E1E99"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.ReloadedII.deps.json",
+          "size": 5750,
+          "sha256": "1266DEDEDA69757B97FF5E3BB29470C73598F257756841B9FEF4BF92617BE9B3"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.ReloadedII.dll",
+          "size": 20480,
+          "sha256": "EC4731AE72334F836E12B4C4DA389AD44831E966C4D28FC2218FD7ED01499E9E"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.ReloadedII.Interfaces.dll",
+          "size": 20480,
+          "sha256": "0684D7165B3332EAE7B14CF408A322E6D2DBA2CB288F02E7510703081F628843"
+        },
+        {
+          "path": "x64/Reloaded.Hooks.ReloadedII.runtimeconfig.json",
+          "size": 253,
+          "sha256": "489A92C37422B7E5CE212F9701B7A081D887B895F88B91B000976131F90F823F"
+        },
+        {
+          "path": "x64/Reloaded.Memory.Buffers.dll",
+          "size": 53248,
+          "sha256": "4AB9809730322567AD2D61238F168EB1A134E6A5BDAB52684306A0A13BC3181B"
+        },
+        {
+          "path": "x64/Reloaded.Memory.dll",
+          "size": 28672,
+          "sha256": "45CBB591BBB17A6E796C857095CA0283D1A0C47D42BE69AD76216DF130A345A6"
+        },
+        {
+          "path": "x64/Reloaded.Mod.Interfaces.dll",
+          "size": 40960,
+          "sha256": "811A1EA371F67F72BBC9C6331314848F849314E7182A2CC16F0951902A1BFB0C"
+        }
+      ]
+    },
+    "loaderFiles": [
+      {
+        "path": "Loader/X64/Bootstrapper/Reloaded.Mod.Loader.Bootstrapper.dll",
+        "size": 153088,
+        "sha256": "01207AA11B5172FA3BA8D3F086DF55C0B2801DCDBF9717F55173BC4D000656BE",
+        "machine": "AMD64"
+      },
+      {
+        "path": "Loader/X64/Colorful.Console.dll",
+        "size": 36864,
+        "sha256": "8174DD6113B128D4A5ECA173893E613DF855EEC3CCAAC23F794900C81398BE6A"
+      },
+      {
+        "path": "Loader/X64/DelayInjectHooks.json",
+        "size": 27246,
+        "sha256": "2296E04035CE9631C38E23301452E10A480DA6A4E61F0921970CE94A3AA221E7"
+      },
+      {
+        "path": "Loader/X64/Indieteur.SAMAPI.dll",
+        "size": 24576,
+        "sha256": "FD459D2ADA1BEF66D5D55201FDB7266BFED0D446BE75263947CC7FC8077FA193"
+      },
+      {
+        "path": "Loader/X64/Indieteur.VDFAPI.dll",
+        "size": 32768,
+        "sha256": "44000FE8B402EF68AE588C5165854DDDAACAEE4D8287BC1CF61D2D8B9C632ADE"
+      },
+      {
+        "path": "Loader/X64/McMaster.NETCore.Plugins.dll",
+        "size": 73728,
+        "sha256": "9D2E21A0FC208AD024C0D970EEED1032AC81617E65D68BB66D2B63A3C2907F5C"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Memory.dll",
+        "size": 28672,
+        "sha256": "A5799DD95703DDCF4F730039E246DD7AEB3928F0A9771AFFFAF930662A6AE418"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Mod.Interfaces.dll",
+        "size": 40960,
+        "sha256": "7FC53D97B3FC57D5B0684EDB6D396D1947DCF24EC3BE8CF5D2777922EEEB9BAF"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Mod.Loader.deps.json",
+        "size": 3983,
+        "sha256": "5852869A5AA8E87F1BDA3A42B439907B35C1FB4015B00C548AC49D5B8BF15E44"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Mod.Loader.dll",
+        "size": 180224,
+        "sha256": "4AF44AAB6C69666B608D5D70B6CD55D5C22F0B79BDE40DDCACE4953D1B6EF0C4",
+        "machine": "AMD64"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Mod.Loader.IO.dll",
+        "size": 372736,
+        "sha256": "1E59105C2AFDAB1234E24D44EA6066862386FF7E5756DC3048ACF083EC855306"
+      },
+      {
+        "path": "Loader/X64/Reloaded.Mod.Loader.runtimeconfig.json",
+        "size": 649,
+        "sha256": "8A66ECF499684B2071B18B52902928FF37EFD4131729E1B04EA7DBB6D93EF23D"
+      }
+    ],
+    "modConfigProperties": [
+      "ModId",
+      "ModName",
+      "ModAuthor",
+      "ModVersion",
+      "ModDescription",
+      "ModDll",
+      "ModIcon",
+      "ModR2RManagedDll32",
+      "ModR2RManagedDll64",
+      "ModNativeDll32",
+      "ModNativeDll64",
+      "Tags",
+      "CanUnload",
+      "HasExports",
+      "IsLibrary",
+      "ReleaseMetadataFileName",
+      "IgnoreRegexes",
+      "IncludeRegexes",
+      "PluginData",
+      "IsUniversalMod",
+      "ModDependencies",
+      "OptionalDependencies",
+      "SupportedAppId",
+      "ProjectUrl"
+    ],
+    "appConfigProperties": [
+      "AppId",
+      "AppName",
+      "AppLocation",
+      "AppArguments",
+      "AppIcon",
+      "AutoInject",
+      "EnabledMods",
+      "WorkingDirectory",
+      "PluginData",
+      "SortedMods",
+      "PreserveDisabledModOrder",
+      "DontInject",
+      "IsMsStore"
+    ]
+  },
+  "prismLicense": {
+    "name": "Prism-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/ethindp/prism/v0.18.2/LICENSE",
+    "size": 15504,
+    "sha256": "6C98F2F72D40949C1A1A4EF743903FA07719DA941DCCF1FB7479D1C15F05AB7A"
+  },
+  "minHookLicense": {
+    "name": "MinHook-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/TsudaKageyu/minhook/v1.3.4/LICENSE.txt",
+    "size": 4365,
+    "sha256": "D5C2224982B0B95A16B098A561335FA93F3EAF4D0AA964B7843EDB986DF78DC8"
+  },
+  "dotnet": {
+    "version": "9.0.8",
+    "archives": [
+      {
+        "component": "core",
+        "name": "dotnet-runtime-9.0.8-win-x64.zip",
+        "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.8/dotnet-runtime-9.0.8-win-x64.zip",
+        "sha512": "664509EF8DA97D5965278A5AA18002C31A0BDF0CBA1315913BB5FD61870E4052AD5F8180F361D1AA7BB3BDA92DFC30222B4A5751E17788E950303E265D11BA8C"
+      },
+      {
+        "component": "windowsDesktop",
+        "name": "windowsdesktop-runtime-9.0.8-win-x64.zip",
+        "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/9.0.8/windowsdesktop-runtime-9.0.8-win-x64.zip",
+        "sha512": "FFE3055F50F5E57ABA41AD7790044E32D9D73F526A0A0310664E8D936BBBB60CB84C90E4FF0EC12CB726BFC157DF105769A768306B4191FC1D6CC22173F20771"
+      }
+    ],
+    "requiredFiles": [
+      "dotnet.exe",
+      "host/fxr/9.0.8/hostfxr.dll",
+      "shared/Microsoft.NETCore.App/9.0.8/coreclr.dll",
+      "shared/Microsoft.WindowsDesktop.App/9.0.8/PresentationFramework.dll",
+      "LICENSE.txt",
+      "ThirdPartyNotices.txt"
+    ],
+    "hostfxr": "host/fxr/9.0.8/hostfxr.dll",
+    "licenses": [
+      {
+        "name": "dotnet-LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/dotnet/runtime/v9.0.8/LICENSE.TXT",
+        "size": 1116,
+        "sha256": "CFC21F5E8BD655AE997EEC916138B707B1D290B83272C02A95C9F821B8C87310"
+      },
+      {
+        "name": "dotnet-THIRD-PARTY-NOTICES.txt",
+        "url": "https://raw.githubusercontent.com/dotnet/runtime/v9.0.8/THIRD-PARTY-NOTICES.TXT",
+        "size": 74244,
+        "sha256": "FA3E9D0A2C52476F04FE798D7DC4F6E7EDB7B68A3D2F4D5F59A39BCE957EEDC8"
+      }
+    ]
+  }
+}

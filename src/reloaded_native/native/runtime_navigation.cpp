@@ -1,0 +1,303 @@
+#include "runtime.h"
+
+#include <cmath>
+
+namespace kakarot::native {
+namespace {
+
+std::string meters(const Language& language, unsigned distance)
+{
+    return format(language.text("nav_meters"), {std::to_string(distance)});
+}
+
+std::string bearing(const Language& language, const RelativeDirection& direction)
+{
+    const auto side = direction.bearing();
+    if (!side) return {};
+    switch (*side) {
+    case Bearing::Ahead: return language.text("nav_ahead");
+    case Bearing::Right: return language.text("nav_right");
+    case Bearing::Behind: return language.text("nav_behind");
+    case Bearing::Left: return language.text("nav_left");
+    }
+    return {};
+}
+
+std::string height(const Language& language, const FieldPositionReport& position)
+{
+    if (position.height == HeightBand::Level) return language.text("nav_height_level");
+    return format(language.text(position.height == HeightBand::Above ? "nav_height_above" : "nav_height_below"),
+                  {std::to_string(position.height_m)});
+}
+
+std::string direction(const Language& language, const FieldPositionReport& position)
+{
+    const auto hour = position.direction.clock_hour();
+    return hour ? format(language.text("nav_clock"), {std::to_string(*hour)}) : std::string{};
+}
+
+std::string target_label(const Language& language, const RadarFocus& focus)
+{
+    auto label = !focus.resolved_label.empty() ? focus.resolved_label :
+        language.text(focus.label_key.empty() ? "nav_other" : focus.label_key);
+    if (focus.rare) label = format(language.text("animal_rare_fmt"), {label});
+    if (focus.level) label = phrase({label, format(language.text("nav_level"), {std::to_string(*focus.level)})});
+    return label;
+}
+
+std::string radar_focus(const Language& language, const RadarFocus& focus, bool category, bool index)
+{
+    std::string category_text;
+    if (category && !focus.category_key.empty()) category_text = language.text(focus.category_key);
+    const auto label = target_label(language, focus);
+    std::string count;
+    if (index && focus.count) count = format(language.text("pos"),
+        {std::to_string(focus.index), std::to_string(focus.count)});
+    return phrase({category_text, label, count, meters(language, focus.position.distance_m),
+                   direction(language, focus.position), height(language, focus.position)});
+}
+
+std::string tracking(const Language& language, const RadarFocus& focus)
+{
+    const auto label = target_label(language, focus);
+    return format(language.text("nav_tracking"), {label, std::to_string(focus.position.distance_m)});
+}
+
+std::string field_line(const Language& language, FieldNotice notice, const FieldResponse& field)
+{
+    switch (notice) {
+    case FieldNotice::Direction:
+        if (field.leg) return bearing(language, field.steering);
+        return field.position ? phrase({bearing(language, field.steering),
+                                       meters(language, field.position->distance_m)}) : std::string{};
+    case FieldNotice::Height: return field.position ? height(language, *field.position) : std::string{};
+    case FieldNotice::Distance:
+        return field.position ? meters(language, field.position->distance_m) : std::string{};
+    case FieldNotice::NearMarker:
+        return field.position ? format(language.text("nav_near_marker"),
+            {height(language, *field.position)}) : std::string{};
+    case FieldNotice::Arrived: return language.text("nav_arrived");
+    case FieldNotice::AtMarker: return language.text("nav_at_marker");
+    case FieldNotice::ArrivedPickup: return language.text("nav_at_pickup");
+    case FieldNotice::InteractionReady: return language.text("nav_arrived_pickup");
+    case FieldNotice::FaceInteraction:
+        return phrase({language.text("nav_face_interaction"), bearing(language, field.steering)});
+    case FieldNotice::ArrivedArea: return language.text("nav_arrived_area");
+    case FieldNotice::OnTarget: return language.text("nav_on_target");
+    case FieldNotice::FlightHeight:
+        if (!field.leg) return {};
+        if (field.leg->height == HeightBand::Level) return language.text("nav_flight_hold");
+        return format(language.text(field.leg->height == HeightBand::Above ? "nav_flight_climb" : "nav_flight_descend"),
+                      {std::to_string(field.leg->height_m)});
+    }
+    return {};
+}
+
+std::string race_time(const Language& language, const RaceTimerReading& reading)
+{
+    if (!reading.seconds) return reading.text;
+    const auto seconds = *reading.seconds;
+    if (seconds < 60) return format(language.text("race_time_s"), {std::to_string(seconds)});
+    return format(language.text("race_time_ms"), {std::to_string(seconds / 60), std::to_string(seconds % 60)});
+}
+
+std::string checkpoint_text(const Language& language, const RaceStatusReading& race)
+{
+    const auto count = race_checkpoint_count(race.checkpoint);
+    const auto text = count ? format(language.text("race_count"),
+        {std::to_string(count->current), std::to_string(count->total)}) : race.checkpoint;
+    return text.empty() ? text : format(language.text("race_checkpoint"), {text});
+}
+
+}
+
+void Runtime::play_cue(const GuidanceCue& cue)
+{
+    if (!settings_.cues_enabled()) return;
+    const auto gain = static_cast<float>(settings_.cue_gain()) * cue.gain;
+    switch (cue.sound) {
+    case GuidanceSound::Beacon: audio_.ping(cue.pan, gain, cue.pitch); break;
+    case GuidanceSound::Item: audio_.cue("item", cue.pan, gain, cue.pitch); break;
+    case GuidanceSound::Enemy: audio_.cue("enemy", cue.pan, gain, cue.pitch); break;
+    case GuidanceSound::Arrival: audio_.arrival(); break;
+    }
+}
+
+std::string Runtime::race_status() const
+{
+    const auto& race = navigation_.race_status();
+    if (!race) return {};
+    auto result = checkpoint_text(language_, *race);
+    for (const auto& row : race->timers) {
+        const auto time = race_time(language_, row);
+        if (!time.empty()) result = phrase({result, row.title, time});
+    }
+    if (race->distance_m) result = phrase({result, meters(language_, *race->distance_m)});
+    return result;
+}
+
+void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& pad,
+                         unsigned keys, std::string_view active)
+{
+    using namespace std::chrono_literals;
+    const bool muted = (!active.empty() && active != "dialogue" && dispatcher_.focus().interrupt) ||
+        dialogue_.cue_mute(context.now);
+    const bool speaking = !(keys & Silence);
+    if (context.transition) {
+        controller_.release_controls();
+        return;
+    }
+    if ((keys & Radar) && speaking) {
+        const bool enabled = navigation_.toggle_radar();
+        speech_.say(language_.text(enabled ? "nav_on" : "nav_off"), true, true);
+    }
+    if ((keys & Route) && speaking) {
+        const bool enabled = navigation_.toggle_route();
+        speech_.say(language_.text(enabled ? "nav_checked_route_orbs" : "nav_checked_route_direct"), true, true);
+    }
+    if (context.now >= world_probe_ || world_muted_ != muted ||
+        (keys & (Radar | Route | Where | Companion))) {
+        world_probe_ = context.now + 100ms;
+        world_muted_ = muted;
+        const bool stick = std::abs(pad.lx) >= 0.35f || std::abs(pad.ly) >= 0.35f;
+        const auto guidance = navigation_.observe(context.ui,
+            {context.now, context.gameplay, context.transition, muted, settings_.autotrack_enabled(), stick,
+             quest_.requirements()});
+        if (guidance.field.silence || guidance.race.silence) audio_.stop();
+        if (!muted && !navigation_.picker_open()) {
+            if (guidance.field.cue) play_cue(*guidance.field.cue);
+            if (guidance.race.cue) play_cue(*guidance.race.cue);
+            for (unsigned i = 0; i < guidance.explore_cue_count; ++i) play_cue(guidance.explore_cues[i]);
+            if (speaking && !speech_.protected_now()) {
+                if (guidance.announce_terrain && guidance.terrain) {
+                    const auto& terrain = *guidance.terrain;
+                    std::string_view key;
+                    if (terrain.orb_event == OrbRouteEvent::Detour) key = "nav_guidance_detour";
+                    else if (terrain.orb_event == OrbRouteEvent::Rejoin) key = "nav_guidance_rejoin";
+                    else if (terrain.status == TerrainStatus::Planning) key = "nav_checked_route_planning";
+                    else if (terrain.status == TerrainStatus::Fallback)
+                        key = terrain.movement == TerrainMovement::Ground ? "nav_checked_walk_unavailable" :
+                            "nav_checked_route_unavailable";
+                    else if (terrain.around) key = "nav_guidance_around";
+                    else if (!terrain.orb_unavailable.empty()) key = "nav_guidance_orbs_unavailable";
+                    if (!key.empty()) speech_.say(language_.text(key), false, true);
+                }
+                if (guidance.tracking_started)
+                    speech_.say(tracking(language_, *guidance.tracking_started), false);
+                if (guidance.side_objective_unavailable)
+                    speech_.say(language_.text("nav_side_marker_unavailable"), false, true);
+                if (guidance.sweep_done)
+                    speech_.say(language_.text("radar_chain_done"), false, true);
+                if (guidance.enemy_near)
+                    speech_.say(radar_focus(language_, *guidance.enemy_near, false, false), false, true);
+                if (!guidance.stealth_key.empty())
+                    speech_.say(language_.text(guidance.stealth_key), false, true);
+                if (guidance.aiming_at) {
+                    const auto target = radar_focus(language_, *guidance.aiming_at, false, false);
+                    speech_.say(phrase({language_.text("nav_aiming"), target}), false, true);
+                }
+                for (const auto notice : guidance.field.speech()) {
+                    auto text = field_line(language_, notice, guidance.field);
+                    if (!text.empty()) speech_.say(std::move(text), false, true);
+                }
+                for (const auto notice : guidance.race.speech()) {
+                    std::string text;
+                    switch (notice) {
+                    case RaceNotice::Checkpoint:
+                    case RaceNotice::CheckpointChanged:
+                        if (navigation_.race_status()) text = checkpoint_text(language_, *navigation_.race_status());
+                        break;
+                    case RaceNotice::LowTime:
+                        if (navigation_.race_status()) {
+                            const auto& row = navigation_.race_status()->timers[1];
+                            text = phrase({row.title, race_time(language_, row)});
+                        }
+                        break;
+                    case RaceNotice::Booster: text = language_.text("race_booster"); break;
+                    case RaceNotice::Stop: text = language_.text("race_stop"); break;
+                    case RaceNotice::Jump: text = language_.text("race_jump"); break;
+                    }
+                    if (!text.empty()) speech_.say(std::move(text), notice == RaceNotice::Jump ||
+                                                    notice == RaceNotice::Stop, true);
+                }
+                if (guidance.explore_focus) {
+                    auto text = radar_focus(language_, *guidance.explore_focus, false, false);
+                    if (!text.empty()) speech_.say(std::move(text), false, true);
+                }
+            }
+        }
+    }
+
+    RadarCommand command = RadarCommand::None;
+    if (keys & Picker) command = RadarCommand::Toggle;
+    else if (keys & Back) command = RadarCommand::Stop;
+    else if (keys & Confirm) command = RadarCommand::Select;
+    else if (keys & Up) command = RadarCommand::PreviousItem;
+    else if (keys & Down) command = RadarCommand::NextItem;
+    else if (keys & Left) command = RadarCommand::PreviousCategory;
+    else if (keys & Right) command = RadarCommand::NextCategory;
+    const auto picker = navigation_.picker(context.ui, {context.now, pad, command, muted,
+        controller_.pad_hooked(), controller_.keyboard_hooked()});
+    controller_.block_pad(picker.lease_pad ? 125 : 0);
+    controller_.block_keyboard(picker.lease_keyboard ? 125 : 0);
+    if (!speaking) return;
+    std::string text;
+    switch (picker.notice) {
+    case RadarNotice::None:
+        if ((keys & Repeat) && picker.focus) {
+            text = radar_focus(language_, *picker.focus, true, true);
+        }
+        break;
+    case RadarNotice::Waiting: text = language_.text("radar_loading"); break;
+    case RadarNotice::LoadingTimeout: text = language_.text("radar_loading_timeout"); break;
+    case RadarNotice::Opened:
+    case RadarNotice::Category:
+    case RadarNotice::Item:
+        if (picker.focus) text = radar_focus(language_, *picker.focus, picker.notice != RadarNotice::Item, true);
+        break;
+    case RadarNotice::Empty: text = language_.text("radar_nothing"); break;
+    case RadarNotice::Selected:
+        if (picker.focus) text = tracking(language_, *picker.focus);
+        break;
+    case RadarNotice::Stopped: text = language_.text("nav_stopped"); break;
+    case RadarNotice::Closed: break;
+    case RadarNotice::Unavailable: text = language_.text("radar_menu_off"); break;
+    case RadarNotice::ExploreOn: text = language_.text("explore_on"); break;
+    case RadarNotice::ExploreOff: text = language_.text("explore_off"); break;
+    }
+    if (!text.empty()) speech_.say(std::move(text), true, true);
+    if (keys & Where) {
+        const auto current = navigation_.tracking();
+        if (!current) {
+            speech_.say(language_.text(navigation_.side_objective_missing() ? "nav_side_marker_unavailable" : "nav_no_target"),
+                        true, true);
+        } else {
+            const auto status = navigation_.route_status();
+            auto position = radar_focus(language_, *current, false, false);
+            if (status == TerrainStatus::Fallback)
+                position = phrase({position, language_.text("nav_checked_route_unavailable")});
+            else if (status == TerrainStatus::Planning)
+                position = phrase({position, language_.text("nav_checked_route_planning")});
+            speech_.say(std::move(position), true, true);
+        }
+    }
+    if ((keys & Companion) && !navigation_.picker_open() && !muted) {
+        const auto companion = navigation_.cycle_companion(context.ui);
+        std::string line;
+        switch (companion.notice) {
+        case CompanionNotice::Unavailable: line = language_.text("nav_no_companion"); break;
+        case CompanionNotice::Tracking:
+            if (companion.focus) {
+                const auto& f = *companion.focus;
+                line = phrase({format(language_.text("nav_companion"),
+                                     {std::to_string(f.index), std::to_string(f.count)}),
+                               radar_focus(language_, f, false, false)});
+            }
+            break;
+        case CompanionNotice::Quest: line = language_.text("nav_quest_mode"); break;
+        }
+        if (!line.empty()) speech_.say(std::move(line), true, true);
+    }
+}
+
+}

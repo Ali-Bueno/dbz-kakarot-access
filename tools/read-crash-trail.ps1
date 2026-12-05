@@ -1,4 +1,4 @@
-# Decode the mod's crash black box (crash_trail.bin) WITHOUT launching the game.
+# Decode a crash trail captured by a previous UE4SS build without launching the game.
 #
 # WHY THIS EXISTS. The trail is a memory-mapped ring that records the last 64 operations the mod
 # performed, so that a process death which leaves no Lua traceback and no UE4 crash dump still
@@ -10,7 +10,7 @@
 # self-describing, so it can be decoded offline from the file alone. Ask a reporter for
 # `Mods\KakarotAccess\Scripts\crash_trail.bin` (16 KB) and run this.
 #
-# The layout is NOT guessed — it is src/mem_bridge/mem_bridge.c:245-255:
+# The format comes from src/mem_bridge/mem_bridge.c in the previous runtime:
 #     MarkHeader { uint32 magic, version, slots, text_size; uint64 seq; uint64 reserved; }  = 32 B
 #     MarkSlot   { uint64 seq; uint64 tick_ms; char text[MARK_TEXT]; }                      = 128 B
 # with MARK_MAGIC 'KAK1' = 0x314B414B, MARK_SLOTS 64, MARK_TEXT 112. Slots start at offset 32 and
@@ -23,11 +23,10 @@
 # the last one: a large gap immediately after a mark means that operation blocked the game thread
 # for that long, which is how the explore sweep's cost was first measured (438 ms, 2026-07-29 (d)).
 #
-# Usage:  .\tools\read-crash-trail.ps1 [-Path <crash_trail.bin>]
-# Default path is the dev install recorded in STATUS.md.
+# Usage: .\tools\read-crash-trail.ps1 -Path <crash_trail.bin>
 
 param(
-    [string]$Path = 'D:\games\steam\steamapps\common\DRAGON BALL Z KAKAROT\AT\Binaries\Win64\Mods\KakarotAccess\Scripts\crash_trail.bin'
+    [Parameter(Mandatory = $true)] [string]$Path
 )
 
 $ErrorActionPreference = 'Stop'
