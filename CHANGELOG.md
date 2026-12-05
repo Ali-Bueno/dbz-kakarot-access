@@ -7,6 +7,25 @@
 - Ported KakarotAccess to native C++ on Reloaded II for Steam Original and HD. Both editions use the same Steam launch option.
 - Replaced the Lua scripts, bridges, and UE4SS packaging tools with the native menu, dialogue, navigation, speech, and input modules. Language files and audio cues ship as editable resources.
 - Preserved the Latin American Spanish overlay and saved language setting in the native reader.
+- A screen that fails to read no longer silences the whole mod: it says so once, is retried, and the rest keeps working. A game-function fault now turns off only further game calls, and is logged.
+- The launcher no longer closes the game when the reader is slow to start, and after a game update it offers to start the game without accessibility.
+- **Ctrl+F7** saves a screen census to `Logs`, and the log now records which reader owns each screen, every reader fault and world transitions.
+- The title screen no longer speaks a placeholder ("テキストあああ…"): Blueprint design-time templates are excluded from the widget index.
+- Yes/No prompts such as "¿Ir a la tienda?" are read by the dialog reader instead of being claimed silently by the choice list.
+- Empty save slots read the slot name and "No saved data" instead of the thumbnail placeholder ("No Image").
+- Locking a radar target with **Enter** no longer also talks to the nearest NPC.
+- Spanish: the radar heights, route guidance, loading notices and Community board phrases are translated, and hour 1 reads "a la 1".
+- **Robot race**: the "back on the route" recovery from the Lua mod is ported. If the robot stays stuck after a "Jump" prompt, or makes no progress along the route for 8 seconds while you push the stick (25 near a booster), it is moved 35 m further along the route. It never moves a racer who has let go of the stick.
+- **World map**: the d-pad lists every destination drawn on the map. Before, it offered only the three off-Earth points.
+- **Status sheet**: the d-pad steps through the stat blocks, as documented.
+- **Soul Emblem details** read the bonus combos with their bonus, and the friendship rewards as "70: Card 002, x 1". The bare section headers are no longer read.
+- **Gift list** and similar lists read the count and the item's effect ("Adult aptitude +2, friendship +3"), and say the window's instruction once.
+- **Item use**: the selected character, level, HP and Ki are read, with the before/after values when the item changes them, and "Whole party" for food that affects everyone.
+- **Story list** says "Done:" before finished objectives. **Area and world map** read the area information panel, and the world map lists where you can travel.
+- **Field controls** (the controls panel the game shows after loading, landing or taking off) are read once per session per layout instead of on every load. **F1** still repeats them.
+- **Action prompts** ("Talk", "Examine") are read when they appear. They can be turned off in the config menu (`action_prompts`).
+- The card game's title and its Yes/No prompts, the race receptionist's reward list and the minigame reward sheet are read.
+- All 13 languages now carry every phrase: the new strings and the radar and route phrases that only existed in English and Spanish. In Japanese and Chinese, HP and Ki use the game's own terms.
 
 **Third player report of November 19.** Far tracking, drones and patrol hordes (listed as enemy
 groups) are confirmed working. The area map and tough training were checked in the game; the rest

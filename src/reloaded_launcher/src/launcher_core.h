@@ -130,7 +130,11 @@ struct HostIdentity {
     HostProfile profile;
     std::wstring sha256;
     uint64_t size = 0;
+    bool unknownBuild = false;       // set on rejection: a build no package knows, e.g. a game update
 };
+
+// Starts the route's Steam wrapper with no accessibility, for a game build this package predates.
+bool LaunchWithoutAccessibility(const HostProfile& profile, Logger& log);
 
 // Validates the route's executable by full path, PE machine and SHA-256. On success `lockHandle`
 // holds a deny-write handle to the executable that the caller keeps until the process exists.

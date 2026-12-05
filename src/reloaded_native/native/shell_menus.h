@@ -2,6 +2,8 @@
 
 #include "reader.h"
 
+#include <set>
+
 namespace kakarot::native {
 
 class ShellMenus {
@@ -32,7 +34,9 @@ private:
     ObjectRef guide_;
     Clock::time_point guide_at_{};
     std::string guide_candidate_;
-    std::string guide_spoken_;
+    // Every controls list already read this session. The game re-shows the
+    // panel after each load, landing or take-off; the repeat key re-reads it.
+    std::set<std::string> guide_spoken_;
     std::vector<ObjectRef> guide_headers_;
 };
 

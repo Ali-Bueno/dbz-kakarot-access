@@ -48,7 +48,7 @@ private:
     Clock::time_point next_pending_{};
 };
 
-enum class ConfigOption { AudioCues, CueVolume, AudioDescriptions, RadarAutotrack, Braille, Language };
+enum class ConfigOption { AudioCues, CueVolume, AudioDescriptions, ActionPrompts, RadarAutotrack, Braille, Language };
 enum class ConfigEvent { None, Opened, Closed, Selection, Changed, WriteFailed };
 
 class ConfigMenu {

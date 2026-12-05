@@ -209,6 +209,41 @@ std::atomic<std::uint64_t> retry_pad_at{};
 HMODULE fallback_module{};
 ReadPad fallback_read{};
 
+// Unattended testing: with KAKAROT_TEST_PAD=1 the primary slot reads a
+// controller from the shared section below, written by a test driver, so the
+// game and the mod see the same virtual pad. Off unless the variable is set.
+struct TestPad {
+    std::uint32_t magic;   // 'KPAD' once the driver has written a state
+    std::uint32_t packet;
+    XINPUT_GAMEPAD pad;
+};
+
+TestPad* test_pad() noexcept
+{
+    static TestPad* const view = []() -> TestPad* {
+        char value[4]{};
+        if (GetEnvironmentVariableA("KAKAROT_TEST_PAD", value, sizeof value) != 1 || value[0] != '1')
+            return nullptr;
+        const auto mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                                sizeof(TestPad), L"Local\\KakarotAccessTestPad");
+        if (!mapping) return nullptr;
+        return static_cast<TestPad*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(TestPad)));
+    }();
+    return view;
+}
+
+DWORD read_pad_source(ReadPad real, DWORD index, XINPUT_STATE* state) noexcept
+{
+    if (index == primary_slot && state) {
+        if (const auto* pad = test_pad(); pad && pad->magic == 0x4441504Bu) {
+            state->dwPacketNumber = pad->packet;
+            state->Gamepad = pad->pad;
+            return ERROR_SUCCESS;
+        }
+    }
+    return real ? real(index, state) : ERROR_DEVICE_NOT_CONNECTED;
+}
+
 bool game_owns_foreground() noexcept
 {
     DWORD process{};
@@ -239,7 +274,7 @@ DWORD WINAPI read_game_pad(DWORD index, XINPUT_STATE* state)
 {
     const auto original = reinterpret_cast<ReadPad>(pad_import.original.load(std::memory_order_acquire));
     if (!original) return ERROR_DEVICE_NOT_CONNECTED;
-    const auto result = original(index, state);
+    const auto result = read_pad_source(original, index, state);
     if (index != primary_slot || !active.load(std::memory_order_acquire)) return result;
     if (result != ERROR_SUCCESS || !state) {
         capture.disconnect();
@@ -403,7 +438,7 @@ ControllerSnapshot Controller::sample(bool foreground) noexcept
             const auto read = pad_hooked()
                 ? reinterpret_cast<ReadPad>(pad_import.original.load(std::memory_order_acquire)) : fallback_read;
             XINPUT_STATE state{};
-            if (read && read(primary_slot, &state) == ERROR_SUCCESS) {
+            if ((read || test_pad()) && read_pad_source(read, primary_slot, &state) == ERROR_SUCCESS) {
                 record_pad(state, GetTickCount64());
                 frame = capture.snapshot();
             } else if (read) {

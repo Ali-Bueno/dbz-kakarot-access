@@ -58,15 +58,19 @@ std::string line(Ui& ui, const ObjectRef& owner, std::initializer_list<std::stri
 
 bool confirming(Ui& ui, const ObjectRef& host)
 {
-    if (visible_root(ui, ui.child(host, "AgreementDialog"))) return true;
+    // The agreement stays drawn but non-interactive while Options is in use; only Visible means open.
+    const auto agreement = ui.child(host, "AgreementDialog");
+    if (visible_root(ui, agreement) && ui.visibility(agreement) == 0) return true;
     const auto windows = ui.root(UiRoot::Windows);
     for (const auto member : {"SystemWindowCore", "GameWindowCore", "NumberWindowCore"}) {
         const auto window = ui.child(windows, member);
         if (!visible_root(ui, window) || ui.visibility(window) != 0) continue;
         if (std::string_view(member) == "NumberWindowCore") return true;
         for (const auto array : {"WL_TextPlateCtn", "UIChoice_List"}) {
+            // Pooled rows stay rendered when unused; a live choice has a label.
             for (const auto& choice : ui.children(window, array))
-                if (ui.rendered(choice)) return true;
+                if (ui.rendered(choice) && !ui.first_text(choice, {"Txt_Choice", "ChoiceTxt"}).empty())
+                    return true;
         }
     }
     return false;
@@ -601,7 +605,7 @@ constexpr std::uint16_t dpad_up = 0x0001, dpad_down = 0x0002, dpad_left = 0x0004
 constexpr std::uint16_t left_thumb = 0x0040, right_thumb = 0x0080;
 constexpr std::uint16_t accept = 0x1000, cancel = 0x2000;
 constexpr auto drain_timeout = 3s;
-constexpr int option_count = 6;
+constexpr int option_count = 7;
 
 template<std::size_t N>
 std::string_view cycle(const std::array<std::string_view, N>& values, std::string_view current, int step)
@@ -679,6 +683,9 @@ ConfigEvent ConfigMenu::change(Settings& settings, int direction) const
     case ConfigOption::AudioDescriptions:
         written = settings.set("audio_descriptions", settings.descriptions_enabled() ? "off" : "on");
         break;
+    case ConfigOption::ActionPrompts:
+        written = settings.set("action_prompts", settings.action_prompts_enabled() ? "off" : "on");
+        break;
     case ConfigOption::RadarAutotrack:
         written = settings.set("radar_autotrack", settings.autotrack_enabled() ? "off" : "on");
         break;
@@ -707,6 +714,8 @@ std::string ConfigMenu::repeat(const Settings& settings, const Language& languag
     }
     case ConfigOption::AudioDescriptions:
         return phrase({language.text("cfg_audio_descriptions"), on_off(settings.descriptions_enabled())});
+    case ConfigOption::ActionPrompts:
+        return phrase({language.text("cfg_action_prompts"), on_off(settings.action_prompts_enabled())});
     case ConfigOption::RadarAutotrack:
         return phrase({language.text("cfg_radar_autotrack"), on_off(settings.autotrack_enabled())});
     case ConfigOption::Braille:

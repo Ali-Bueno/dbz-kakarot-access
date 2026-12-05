@@ -5,6 +5,13 @@
 - Build and package the C++ reader with [BUILD.md](BUILD.md). Steam Original and HD have separate executable bindings in the same package. The native runtime reads UI and gameplay state, uses PRISM for speech and braille, and plays the radar and guidance cues.
 - The review package passed 21 native suites, 54 launcher checks, and Steam preflight in both editions. The archive contains the native reader, launcher, and resources.
 - The previous native HD playtest reached Gohan's Survival Skills objective marker on foot and acquired the live dinosaur for guidance. Hunt completion, NPC interaction range, Dragon Ball pickup, and a full menu and speech pass need live verification on the review build.
+- Review fixes (2026-12-04): per-reader fault isolation with backoff, latched ProcessEvent faults, no SEH around the engine allocator, launcher no longer kills a slow start, unmodded launch offered after a game update, `screen ->` / fault logging and the Ctrl+F7 census. 21 native suites and 54 launcher checks pass.
+- Played 2026-12-04 on the Original edition (Spanish, NVDA): boot notices, title menu, save list, load confirmation, loading tips, field dialogue, key help, radar picker and tracking, pause ring and item list all speak. Fixed in that pass: template-widget placeholder on the title, Yes/No prompts claimed by `choicelist`, empty save slots, Enter leaking from the picker into the game, untranslated Spanish keys. Not played: battle, HD (not installed on the test machine).
+- Played 2026-12-04 (second pass, Original + HD boot): HD (UE4.27) loads and reads boot, privacy agreement and title. Original: world-map travel by d-pad, status sheet stat blocks, skill tree, Soul Emblem details and gift list, race receptionist menus, robot-race recovery (logged `race recover placed…`, spoken "De vuelta en la ruta"), radar picker, action prompts. All 13 language files carry every key.
+- Not played this pass: shops, cooking, Bulma's R&D, training rooms, fishing, battle, a full robot or hover-car race to the finish (the first robot leg has a 23 s limit and was driven blind). The hover-car courses still have no surveyed route; guidance there is checkpoint and booster beacons only.
+- Known issue (intermittent, seen twice): after some loads the radar picker lists only the Exits category, so Left/Right repeat the same line. Restarting the game fixed it; the minimap marker lists read fine in the working session (`MapNaviIconList`=10, `MapIconList`=65). Not yet reproduced with diagnostics.
+- Known gap: the race receptionist's reward rows (`Mgame_Win00_C`) render text no getter returns.
+- `KAKAROT_SPEECH_TRANSCRIPT=1` logs every spoken line as `speech: said…` for unattended testing.
 
 ## Previous UE4SS status
 

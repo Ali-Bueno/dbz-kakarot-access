@@ -2,6 +2,31 @@
 
 namespace kakarot::native {
 
+namespace {
+using namespace std::chrono_literals;
+// The first retry is quick so a one-off fault costs a fraction of a second;
+// a reader that keeps throwing is retried less and less often.
+constexpr auto first_backoff = 500ms;
+constexpr auto longest_backoff = 30s;
+}
+
+bool FaultIsolation::available(std::string_view part, Clock::time_point now) const
+{
+    const auto found = parts_.find(std::string(part));
+    return found == parts_.end() || now >= found->second.retry;
+}
+
+void FaultIsolation::fault(std::string_view part, std::string_view what, Clock::time_point now)
+{
+    auto found = parts_.find(std::string(part));
+    if (found == parts_.end()) found = parts_.emplace(std::string(part), State{}).first;
+    auto& state = found->second;
+    const auto shift = std::min(state.faults, 6u);
+    state.retry = now + std::min<Clock::duration>(first_backoff * (1u << shift), longest_backoff);
+    ++state.faults;
+    if (report_) report_(part, what, state.faults == 1);
+}
+
 void Dispatcher::add(std::string_view id, Reader read, bool during_transition)
 {
     adapters_.push_back({std::string(id), std::move(read), during_transition});
@@ -15,11 +40,25 @@ std::vector<Utterance> Dispatcher::poll(const ReadContext& context, ReadRequest 
     for (std::size_t i = 0; i < adapters_.size(); ++i) {
         const auto& adapter = adapters_[i];
         if (context.transition && !adapter.during_transition) continue;
-        auto focus = adapter.read(context);
+        if (faults_ && !faults_->available(adapter.id, context.now)) continue;
+        Focus focus;
+        try {
+            focus = adapter.read(context);
+        } catch (const std::exception& error) {
+            if (faults_) faults_->fault(adapter.id, error.what(), context.now);
+            continue;
+        } catch (...) {
+            if (faults_) faults_->fault(adapter.id, "unknown exception", context.now);
+            continue;
+        }
         if (!focus.owner || !context.ui.live(focus.owner)) continue;
         active_ = i;
         current_ = std::move(focus);
         break;
+    }
+    if (active_ != committed_) {
+        committed_ = active_;
+        if (commit_) commit_(active_ ? std::string_view(adapters_[*active_].id) : std::string_view{}, current_);
     }
     if (!active_) {
         spoken_adapter_.reset();
@@ -61,7 +100,9 @@ std::vector<Utterance> Dispatcher::poll(const ReadContext& context, ReadRequest 
             ? std::string_view(current_.screen) : std::string_view{};
         emit(phrase({heading, current_.item, current_.value}), interrupt);
     }
-    if (changed || spoken_.detail != current_.detail) emit(current_.detail, speech.empty() && interrupt);
+    // A detail shared by every row (a screen hint, the same prompt) is said on
+    // entry and when it changes, not again on each move. F1 repeats it.
+    if (entry || spoken_.detail != current_.detail) emit(current_.detail, speech.empty() && interrupt);
     spoken_ = current_;
     spoken_adapter_ = active_;
     deferred_ = false;
@@ -74,6 +115,7 @@ void Dispatcher::reset()
     spoken_ = {};
     active_.reset();
     spoken_adapter_.reset();
+    committed_.reset();
     deferred_ = false;
 }
 

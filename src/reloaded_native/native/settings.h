@@ -15,6 +15,7 @@ public:
     int cue_volume() const { return values_.cue_volume; }
     double cue_gain() const { return values_.cue_volume / 100.0; }
     bool descriptions_enabled() const { return values_.audio_descriptions; }
+    bool action_prompts_enabled() const { return values_.action_prompts; }
     bool autotrack_enabled() const { return values_.radar_autotrack; }
     std::string_view braille() const { return values_.braille; }
     std::string_view language() const { return values_.language; }
@@ -24,6 +25,7 @@ private:
         bool audio_cues = true;
         int cue_volume = 100;
         bool audio_descriptions = true;
+        bool action_prompts = true;
         bool radar_autotrack = true;
         std::string braille = "auto";
         std::string language = "auto";

@@ -74,16 +74,26 @@ Focus emblem_detail(const ReadContext& context)
         Focus focus{host};
         focus.screen = context.language.header(5);
         focus.item = std::move(name);
-        for (const auto member : {"Txt_Commu_Lv", "Txt_Popular00", "Txt_Link",
-                                  "Txt_Link_Detail", "Txt_Char_Detail"})
-            append(focus.detail, line(ui, host, member));
+        // Description, then the bonus combos the emblem belongs to with their
+        // level bonus, then the friendship rewards by threshold. The community
+        // level bars are icons without names, so their bare numbers are left out.
+        append(focus.detail, line(ui, host, "Txt_Char_Detail"));
+        std::string bonuses;
+        for (unsigned i = 0; i < 8; ++i) {
+            const auto row = ui.child(host, "Linkbonus00_0" + std::to_string(i));
+            if (ui.rendered(row)) bonuses = phrase({bonuses, line(ui, row, "Txt_Cap"), line(ui, row, "Txt_Lv")});
+        }
+        if (!bonuses.empty())
+            append(focus.detail, phrase({line(ui, host, "Txt_Link"), line(ui, host, "Txt_Link_Detail"), bonuses}));
+        std::string rewards;
         for (const auto member : {"Reward_Bar00", "Reward_Bar01", "Reward_Bar02"}) {
             const auto row = ui.child(host, member);
-            if (ui.rendered(row)) {
-                append(focus.detail, phrase({line(ui, row, "Txt_Reward"), line(ui, row, "Txt_Num"),
-                                            line(ui, row, "Txt_Max00")}));
-            }
+            if (!ui.rendered(row)) continue;
+            const auto threshold = line(ui, row, "Txt_Max00");
+            auto reward = phrase({line(ui, row, "Txt_Reward"), line(ui, row, "Txt_Num")});
+            rewards = phrase({rewards, threshold.empty() ? reward : threshold + ": " + reward});
         }
+        if (!rewards.empty()) append(focus.detail, phrase({line(ui, host, "Txt_Popular00"), rewards}));
         return focus;
     }
     return {};
@@ -593,7 +603,13 @@ Focus Community::board(const ReadContext& context, const ObjectRef& host,
         }
         const auto carrying = hold && !hand_name_.empty()
             ? format(language.text("board_holding_named"), {hand_name_}) : std::string{};
-        focus.item = phrase({carrying, item, focus.controls});
+        // Repeating the same hint on every panel is noise; Controls still reads it on demand.
+        if (focus.controls != hint_spoken_) {
+            hint_spoken_ = focus.controls;
+            hint_panel_ = hovered;
+        }
+        const bool with_hint = hint_panel_ == hovered;
+        focus.item = phrase({carrying, item, with_hint ? focus.controls : std::string{}});
         if (hovered) focus.selection_key = std::to_string(*hovered);
         if (!focus.item.empty()) last_board_item_ = focus.item;
 
@@ -621,7 +637,7 @@ Focus Community::board(const ReadContext& context, const ObjectRef& host,
     } else if (mode == 12 || mode == 13 || mode == 14) {
         focus.item = focus.controls = language.text("board_action_tutorial");
     } else {
-        focus.item = last_board_item_.empty() ? language.header(1) : last_board_item_;
+        focus.item = last_board_item_;
     }
 
     const auto subtitle = ui.child(host, "LinkBonusSubtitles");

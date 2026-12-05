@@ -105,6 +105,8 @@ bool Settings::assign(Values& values, std::string_view key, std::string_view raw
         values.cue_volume = percentage(raw);
     } else if (key == "audio_descriptions") {
         values.audio_descriptions = enabled(raw);
+    } else if (key == "action_prompts") {
+        values.action_prompts = enabled(raw);
     } else if (key == "radar_autotrack") {
         values.radar_autotrack = enabled(raw);
     } else if (key == "braille") {
@@ -179,6 +181,8 @@ bool Settings::save(const std::filesystem::path& path, const Values& values)
               "cue_volume = " << values.cue_volume << "\n\n"
               "# Spoken cutscene descriptions on/off (on|off)\n"
               "audio_descriptions = " << on_off(values.audio_descriptions) << "\n\n"
+              "# Say field action prompts such as Talk or Examine when they appear (on|off)\n"
+              "action_prompts = " << on_off(values.action_prompts) << "\n\n"
               "# Radar auto-tracks a new objective by itself (on|off)\n"
               "radar_autotrack = " << on_off(values.radar_autotrack) << "\n\n"
               "# Send everything spoken to a braille display too: auto "

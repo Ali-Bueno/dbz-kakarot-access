@@ -312,26 +312,43 @@ ExitCode LaunchAndInject(const LaunchPlan& plan, HANDLE hostLock, ReloadedPointe
         return ExitCode::InjectionFailed;
     }
 
+    // A slow first boot (shader compilation, a slow disk or speech backend) must
+    // never close the player's game: after the grace period, warn and keep waiting.
+    constexpr DWORD readerGraceMs = 45000;
     const HANDLE startupWait[] = { ready.value, process.hProcess };
-    const DWORD boot = WaitForMultipleObjects(2, startupWait, FALSE, 45000);
-    const bool nativeReady = boot == WAIT_OBJECT_0;
-    if (nativeReady) {
-        log.W(L"KakarotAccess native reader reported ready");
-        steamMarker.Clear();
-    } else if (boot != WAIT_OBJECT_0 + 1) {
-        if (boot == WAIT_FAILED) log.Err(L"WaitForMultipleObjects(native startup)", GetLastError());
-        else log.W(L"Timed out waiting for the native accessibility reader.");
+    const DWORD boot = WaitForMultipleObjects(2, startupWait, FALSE, readerGraceMs);
+    if (boot == WAIT_FAILED) {
+        log.Err(L"WaitForMultipleObjects(native startup)", GetLastError());
         Abandon(process, ExitCode::NativeStartupFailed, log);
         userMessage = L"The native accessibility reader did not start. See Logs\\KakarotAccess.Reloaded.log.";
         return ExitCode::NativeStartupFailed;
     }
-    lease.Release();
+    bool nativeReady = false;
+    const auto markReady = [&] {
+        nativeReady = true;
+        log.W(L"KakarotAccess native reader reported ready after " +
+              std::to_wstring((GetTickCount64() - resumedAt) / 1000) + L" s");
+        steamMarker.Clear();
+        lease.Release();
+    };
+    if (boot == WAIT_OBJECT_0) {
+        markReady();
+    } else if (boot == WAIT_TIMEOUT) {
+        log.W(L"The native reader is not ready after " + std::to_wstring(readerGraceMs / 1000) +
+              L" s. The game keeps running; still waiting for the reader.");
+        MessageBeep(MB_ICONWARNING);
+    }
 
     for (unsigned heartbeat = 1;; ++heartbeat) {
-        DWORD wait = WaitForSingleObject(process.hProcess, 60000);
-        if (wait == WAIT_OBJECT_0) break;
+        const DWORD wait = nativeReady ? WaitForSingleObject(process.hProcess, 60000)
+                                       : WaitForMultipleObjects(2, startupWait, FALSE, 60000);
+        if (!nativeReady && wait == WAIT_OBJECT_0) {
+            markReady();
+            continue;
+        }
+        if (wait == (nativeReady ? WAIT_OBJECT_0 : WAIT_OBJECT_0 + 1)) break;
         if (wait != WAIT_TIMEOUT) {
-            log.Err(L"WaitForSingleObject(game)", GetLastError());
+            log.Err(L"Wait(game)", GetLastError());
             break;
         }
         if (heartbeat % 10 == 0) log.W(L"Game still running (" + std::to_wstring(heartbeat) + L" min)");

@@ -139,6 +139,18 @@ std::string clip(std::string_view text, std::size_t limit = 60)
     return result;
 }
 
+// Testing aid: KAKAROT_SPEECH_TRANSCRIPT=1 in the game's environment logs every
+// delivered line, so a run can be checked without listening to it.
+bool transcript_enabled()
+{
+    static const bool enabled = [] {
+        char value[4]{};
+        return GetEnvironmentVariableA("KAKAROT_SPEECH_TRANSCRIPT", value, sizeof value) == 1 &&
+               value[0] == '1';
+    }();
+    return enabled;
+}
+
 // One process-wide sink. PRISM's logging thread may still deliver a message to
 // our handler after the handler has been swapped out, so the sink never dies.
 class Journal {
@@ -837,6 +849,8 @@ struct Speech::Impl {
         if (!session.backend) return;
         const int error = session.backend->speak(command.text, command.interrupt);
         calls.fetch_add(1, std::memory_order_relaxed);
+        if (transcript_enabled())
+            journal().line(std::string(command.interrupt ? "said! " : "said  ") + command.text.substr(0, 1000));
         if (error != PRISM_OK) {
             if (error != session.last_speak_error)
                 journal().line("speak failed: " + provider->error_text(error));

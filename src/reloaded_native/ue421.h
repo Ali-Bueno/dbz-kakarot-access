@@ -2,6 +2,7 @@
 
 #include "object_index.h"
 
+#include <atomic>
 #include <cstddef>
 #include <deque>
 #include <optional>
@@ -113,6 +114,8 @@ public:
     std::string string_at(std::uintptr_t address) const;
     std::string text_at(std::uintptr_t address);
     bool call(const ObjectRef& object, const ObjectRef& function, void* parameters) const;
+    // Exception code of the ProcessEvent fault that disabled engine calls, or 0.
+    unsigned long call_fault() const { return call_fault_.load(std::memory_order_relaxed); }
     std::uintptr_t allocate(std::size_t bytes, std::uint32_t alignment) const;
     bool allocator_ready() const;
     void release(std::uintptr_t allocation) const;
@@ -143,6 +146,7 @@ private:
     std::optional<Slot> slot(const ObjectArray& array, std::uint32_t index) const;
     ObjectRef publish(const Slot& slot, const ObjectHeader& object, std::uint32_t index);
     std::string pooled_name(std::uint32_t index) const;
+    bool class_subobject(const ObjectHeader& header);
     void forget_leaf(std::uint32_t index);
     struct Layout
     {
@@ -158,12 +162,14 @@ private:
     std::unordered_map<std::uintptr_t, ObjectRef> indexed_types_;
     std::unordered_map<std::string, ObjectRef> path_lookup_;
     std::unordered_map<std::uintptr_t, Layout> layouts_;
+    std::unordered_map<std::uint64_t, bool> class_outers_;
     std::deque<Slot> indexed_slots_;
     std::deque<std::string> indexed_names_;
     ObjectRef world_;
     bool world_readable_{};
     std::uint32_t cursor_{};
     bool initial_index_complete_{};
+    mutable std::atomic<unsigned long> call_fault_{};
 };
 
 }

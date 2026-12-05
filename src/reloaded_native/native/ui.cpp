@@ -127,11 +127,42 @@ std::optional<std::string> rendered_text(Unreal421& engine, const ObjectRef& wid
 
 }
 
+namespace {
+
+bool closes_clause(char c)
+{
+    return c == '.' || c == ',' || c == ';' || c == ':' || c == '!' || c == '?' || c == ')';
+}
+
+// A line that starts with a capital (ASCII or a Latin-1 capital/opening mark
+// in UTF-8) begins a new item, as in "HP +50" over "ATK +1".
+bool starts_item(std::string_view rest)
+{
+    if (rest.empty()) return false;
+    const auto c = static_cast<unsigned char>(rest[0]);
+    if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) return true;
+    if (c == 0xC3 && rest.size() > 1) {
+        const auto next = static_cast<unsigned char>(rest[1]);
+        return next >= 0x80 && next <= 0x9E;  // À..Þ
+    }
+    return c == 0xC2 && rest.size() > 1 && (static_cast<unsigned char>(rest[1]) == 0xA1 ||
+                                             static_cast<unsigned char>(rest[1]) == 0xBF);  // ¡ ¿
+}
+
+void replace_all(std::string& text, std::string_view from, std::string_view to)
+{
+    for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size()))
+        text.replace(at, from.size(), to);
+}
+
+}
+
 std::string speak_text(std::string_view text)
 {
     std::string clean;
     clean.reserve(text.size());
     bool separator = false;
+    bool line_break = false;
     for (std::size_t i = 0; i < text.size(); ++i) {
         if (text[i] == '<') {
             const auto end = text.find('>', i + 1);
@@ -143,12 +174,28 @@ std::string speak_text(std::string_view text)
         }
         if (space(static_cast<unsigned char>(text[i]))) {
             separator = true;
+            line_break = line_break || text[i] == '\n' || text[i] == '\r';
             continue;
         }
-        if (separator && !clean.empty()) clean += ' ';
-        separator = false;
+        if (separator && !clean.empty()) {
+            // Two stacked lines with no punctuation between them are two items.
+            if (line_break && !closes_clause(clean.back()) && starts_item(text.substr(i))) clean += ',';
+            clean += ' ';
+        }
+        separator = line_break = false;
         clean += text[i];
     }
+    // Joins of game fragments that already end in punctuation.
+    replace_all(clean, " .", ".");
+    replace_all(clean, " ,", ",");
+    replace_all(clean, ":,", ":");
+    replace_all(clean, "!.", "!");
+    replace_all(clean, "?.", "?");
+    // Collapse a doubled full stop, but keep a real ellipsis ("Saving...").
+    replace_all(clean, "...", "\x1f");
+    replace_all(clean, "..", ".");
+    replace_all(clean, "\x1f", "...");
+    replace_all(clean, ".,", ".");
     return clean;
 }
 

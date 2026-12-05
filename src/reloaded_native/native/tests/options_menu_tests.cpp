@@ -169,7 +169,9 @@ void option_rows(bool hd)
 
     ui.windows = ui.add();
     const auto confirm = ui.member(ui.windows, "SystemWindowCore");
-    ui.node(confirm).lists["WL_TextPlateCtn"] = {ui.add()};
+    const auto choice = ui.add();
+    ui.member(choice, "Txt_Choice", "Yes");
+    ui.node(confirm).lists["WL_TextPlateCtn"] = {choice};
     require(!menus.options(context).owner, "Options answered underneath its visible confirmation window");
     ui.node(confirm).visibility = 1;
     require(menus.options(context).owner == host, "a parked confirmation window blocked Options");
@@ -256,7 +258,7 @@ void markup_words()
     OptionsMenus menus;
     ReadContext context{ui, language, {}};
     const auto text = R"(<span>Press</span> <inputicon ForceIconScale="2.7" KeyConfigId="Decide"/> <inputicon id="Icon_Plus"/> <inputicon KeyConfigId="Btn_Key_Up"/>.)";
-    require(menus.format_markup(context, text) == "Press Confirm plus d-pad up .",
+    require(menus.format_markup(context, text) == "Press Confirm plus d-pad up.",
             "the shared formatter dropped a rendered abstract button, combo, or direction");
     require(menus.glyph(context, "KeyConfig_Controller_Btn_LB") == "LB button" &&
             menus.glyph(context, "Btn_2").empty(),

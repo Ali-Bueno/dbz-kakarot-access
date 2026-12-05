@@ -54,7 +54,7 @@ FetchContent_MakeAvailable(minhook)
 add_library(KakarotAccess.Native SHARED entry.cpp)
 target_link_libraries(KakarotAccess.Native PRIVATE minhook bcrypt)
 add_library(kakarot_native_runtime STATIC
-    native/runtime.cpp native/runtime_navigation.cpp native/speech.cpp
+    native/census.cpp native/runtime.cpp native/runtime_navigation.cpp native/speech.cpp
     native/world_navigation.cpp native/world_poi_observation.cpp)
 target_include_directories(kakarot_native_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/prism/include")
 target_compile_options(kakarot_native_runtime PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)

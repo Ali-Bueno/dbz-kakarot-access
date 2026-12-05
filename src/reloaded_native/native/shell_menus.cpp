@@ -39,7 +39,9 @@ bool ShellMenus::Settled::ready(const ObjectRef& current, const std::string& tex
 
 void ShellMenus::reset()
 {
+    auto spoken = std::move(guide_spoken_);
     *this = {};
+    guide_spoken_ = std::move(spoken);
 }
 
 Focus ShellMenus::memory(const ReadContext& context)
@@ -144,8 +146,15 @@ Focus ShellMenus::story(const ReadContext& context)
                        !ui.on_screen(ui.child(host, "All_Win_Story"));
     std::string title;
     if (tasks) {
-        for (unsigned i = 0; i < 13; ++i)
-            add_sentence(title, ui.first_text(host, {"Txt_Story_Task" + two_digits(i)}));
+        for (unsigned i = 0; i < 13; ++i) {
+            auto task = ui.first_text(host, {"Txt_Story_Task" + two_digits(i)});
+            if (task.empty()) continue;
+            // Each objective has a check box; a ticked one is already done.
+            const auto check = ui.child(host, "Xmenu_Check" + two_digits(i));
+            if (ui.rendered(ui.child(check, "ImageCheck01")))
+                task = context.language.text("story_task_done") + " " + task;
+            add_sentence(title, task);
+        }
     } else {
         title = ui.first_text(host, {"Txt_Quest_title", "Txt_Quest_title01"});
     }
@@ -263,7 +272,7 @@ Focus ShellMenus::guide(const ReadContext& context, bool repeat)
     }
     const bool settled = line == guide_candidate_;
     guide_candidate_ = line;
-    if (!repeat && (!settled || line == guide_spoken_)) return {};
+    if (!repeat && (!settled || guide_spoken_.contains(line))) return {};
     Focus focus{host, {}, std::move(line)};
     focus.interrupt = false;
     focus.protected_notice = true;
@@ -272,7 +281,7 @@ Focus ShellMenus::guide(const ReadContext& context, bool repeat)
 
 void ShellMenus::guide_announced(const Focus& focus)
 {
-    if (focus.owner == guide_ && !focus.item.empty()) guide_spoken_ = focus.item;
+    if (focus.owner == guide_ && !focus.item.empty()) guide_spoken_.insert(focus.item);
 }
 
 }

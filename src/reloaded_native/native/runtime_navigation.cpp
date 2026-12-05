@@ -1,5 +1,9 @@
 #include "runtime.h"
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
 #include <cmath>
 
 namespace kakarot::native {
@@ -33,7 +37,13 @@ std::string height(const Language& language, const FieldPositionReport& position
 std::string direction(const Language& language, const FieldPositionReport& position)
 {
     const auto hour = position.direction.clock_hour();
-    return hour ? format(language.text("nav_clock"), {std::to_string(*hour)}) : std::string{};
+    if (!hour) return {};
+    // Languages whose article agrees with the hour ("a la 1" vs "a las 3") override hour 1.
+    constexpr std::string_view one = "nav_clock_1";
+    if (*hour == 1) {
+        if (auto text = language.text(one); text != one) return text;
+    }
+    return format(language.text("nav_clock"), {std::to_string(*hour)});
 }
 
 std::string target_label(const Language& language, const RadarFocus& focus)
@@ -200,6 +210,9 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                     auto text = field_line(language_, notice, guidance.field);
                     if (!text.empty()) speech_.say(std::move(text), false, true);
                 }
+                if (const auto& status = navigation_.race_status(); status && status->recovered)
+                    log(std::string("[KakarotAccess.Reloaded] race recover ") +
+                        (status->recovered > 0 ? "placed the robot further along the route" : "FAILED"));
                 for (const auto notice : guidance.race.speech()) {
                     std::string text;
                     switch (notice) {
@@ -216,9 +229,10 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                     case RaceNotice::Booster: text = language_.text("race_booster"); break;
                     case RaceNotice::Stop: text = language_.text("race_stop"); break;
                     case RaceNotice::Jump: text = language_.text("race_jump"); break;
+                    case RaceNotice::Recovered: text = language_.text("race_recover"); break;
                     }
                     if (!text.empty()) speech_.say(std::move(text), notice == RaceNotice::Jump ||
-                                                    notice == RaceNotice::Stop, true);
+                                                    notice == RaceNotice::Stop || notice == RaceNotice::Recovered, true);
                 }
                 if (guidance.explore_focus) {
                     auto text = radar_focus(language_, *guidance.explore_focus, false, false);
@@ -239,7 +253,12 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
     const auto picker = navigation_.picker(context.ui, {context.now, pad, command, muted,
         controller_.pad_hooked(), controller_.keyboard_hooked()});
     controller_.block_pad(picker.lease_pad ? 125 : 0);
-    controller_.block_keyboard(picker.lease_keyboard ? 125 : 0);
+    // The poll sees a closing key (Enter, Escape, V) before the game pumps its
+    // WM_KEYDOWN, so keep filtering until that key is released; otherwise the
+    // press that locks a target also talks to the nearest NPC.
+    if (picker.lease_keyboard) picker_keyboard_drain_ = true;
+    else if (!key_down_[VK_RETURN] && !key_down_[VK_ESCAPE] && !key_down_['V']) picker_keyboard_drain_ = false;
+    controller_.block_keyboard(picker.lease_keyboard || picker_keyboard_drain_ ? 125 : 0);
     if (!speaking) return;
     std::string text;
     switch (picker.notice) {

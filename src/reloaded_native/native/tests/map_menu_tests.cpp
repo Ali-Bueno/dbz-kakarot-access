@@ -182,7 +182,7 @@ public:
         if (layout(host, MapShape::WorldHost) != MapLayout::Verified || ui_.kind(host) != "Map_World_C")
             return false;
         const auto chosen = entry(host, index);
-        if (!chosen || !chosen->unlocked) return false;
+        if (!chosen || (!chosen->unlocked && ui_.raw<std::int32_t>(host, offsets_.state) != 6)) return false;
         writes.push_back(index);
         ui_.set(host, offsets_.selection, index, 4);
         return true;
@@ -536,13 +536,13 @@ void world_map_lists_drawn_unlocked_destinations(const Language& language, bool 
     ui.set(scene.host, scene.offsets.state, 6, 4);
     poll = scene.poll();
     const std::string expected = hd
-        ? "3 travel points: Goku's House, Dragon Ball, Kame House, Blake Swamp, villainous enemies. "
+        ? "4 travel points: Goku's House, Dragon Ball, Locked Place, Kame House, Blake Swamp, villainous enemies. "
           "press X button for details"
-        : "2 travel points: Goku's House, Dragon Ball, Blake Swamp, villainous enemies. "
+        : "3 travel points: Goku's House, Dragon Ball, Locked Place, Blake Swamp, villainous enemies. "
           "press X button for details";
     require(poll.update.speech.size() == 1 && poll.update.speech[0].text == expected &&
             !poll.update.speech[0].interrupt && poll.update.speech[0].no_requeue,
-            "the list holds drawn, unlocked, named points in native order with their visible marks");
+            "area select lists every drawn, named point in native order with its visible marks");
     require(scene.poll().update.speech.empty(), "the list is announced once per opening");
 
     // The game's travel prompt takes over and the player declines it.

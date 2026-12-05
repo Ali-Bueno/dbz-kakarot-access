@@ -57,6 +57,9 @@ private:
     std::string spoken_summary_;
     std::string pending_summary_;
     std::string last_board_item_;
+    // The board's action hint is spoken only when it changes, on the panel where it changed.
+    std::string hint_spoken_;
+    std::optional<std::size_t> hint_panel_;
     std::string last_subtitle_;
     std::vector<std::string> pending_details_;
     std::optional<Clock::time_point> repeat_at_;

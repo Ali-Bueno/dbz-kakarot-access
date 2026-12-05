@@ -30,3 +30,8 @@ ad_C00_000_S000_MOV_6920 = Píkoro carga un rayo en la punta de los dedos.
 ad_C00_000_S000_MOV_8120 = Cell lanza un rayo verde.
 ad_C00_000_S000_MOV_8240 = Vegeta en Supersaiyajin grita.
 ad_C00_000_S000_MOV_10430 = El equipo, tres de ellos Supersaiyajin.
+# The es_MX table calls them Esferas del Dragón (es_ES: Bolas de Dragón).
+header.19 = Esferas del Dragón
+startlist.1 = Esferas del Dragón
+radar_cat_dragonball = Esferas del Dragón
+cat_dragonball = Esfera del Dragón

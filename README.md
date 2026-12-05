@@ -49,6 +49,8 @@ changing how the game plays for everyone else.
 
 Press **F8** in the game to check the screen-reader connection. The package stores mod preferences in `UserData/config.txt` and diagnostics in `Logs`.
 
+If the reader is slow to start, the launcher beeps once and keeps waiting; the game is never closed for it. After a game update the package no longer recognises the game, and the launcher asks whether to start it without accessibility until a matching release is out.
+
 ## What works
 
 **Menus & UI**
@@ -150,6 +152,7 @@ Handy shortcuts that mirror or complement the controller — not required to pla
 | **Ctrl+F8** | Silence speech immediately |
 | **F11 / Shift+F11** | Next / previous stat block on the status sheet |
 | **Ctrl+M** | Toggle the menu reader on/off |
+| **Ctrl+F7** | Save a screen census to `Logs` for bug reports |
 
 While the picker owns focus, the mod handles the navigation keys it uses.
 
@@ -164,6 +167,7 @@ Open the in-game config menu with **L3 + R3** in the overworld:
 - **Cutscene descriptions** — on / off. The opening through the immediate Raditz aftermath has
   locally-authored timed visual descriptions that yield to visible dialogue/subtitles.
   Actual voice separation still needs gameplay verification.
+- **Action prompts** — on / off. Reads the field's "Talk" / "Examine" prompt when it appears.
 - **Radar auto-activation** — on / off (manual R3 picks still work when off).
 - **Braille output** — `auto` / `on` / `off`. Everything the mod speaks is also sent to a
   refreshable **braille display** through your screen reader. `auto` (the default) turns it on when
@@ -177,7 +181,7 @@ Open the appropriate UTF-8 language file in the package under `Reloaded-II/Mods/
 
 ## Reporting a crash
 
-Save `Logs/launcher.log` and `Logs/KakarotAccess.Reloaded.log` from the package. Include the edition, mod version, and the menu or action you were using. Review the logs before sharing them because they can contain local installation paths. [GitHub Issues](https://github.com/Ali-Bueno/dbz-kakarot-access/issues)
+Save `Logs/launcher.log` and `Logs/KakarotAccess.Reloaded.log` from the package. Include the edition, mod version, and the menu or action you were using. If a screen stays silent, press **Ctrl+F7** while it is open: the mod saves a `census-*.txt` file in `Logs` listing every text on screen, which is usually all a fix needs. If part of the mod hits an error it says so once and retries; the rest of the mod keeps working. Review the logs before sharing them because they can contain local installation paths. [GitHub Issues](https://github.com/Ali-Bueno/dbz-kakarot-access/issues)
 
 ---
 

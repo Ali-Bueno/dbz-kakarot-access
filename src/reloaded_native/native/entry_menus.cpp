@@ -36,7 +36,10 @@ ObjectRef first_root(Ui& ui, std::string_view kind)
 ObjectRef title_widget(Ui& ui)
 {
     const auto host = ui.child(ui.root(UiRoot::Title), "UIGameTitleWidget");
-    return visible_root(ui, host) ? host : first_root(ui, "Gametitle_C");
+    if (visible_root(ui, host)) return host;
+    if (const auto main = first_root(ui, "Gametitle_C")) return main;
+    // DRAGON BALL CARD WARRIORS, the card game launched from the title, has its own title.
+    return first_root(ui, "C_Gametitle_C");
 }
 
 std::string visible_line(Ui& ui, const ObjectRef& owner, std::string_view member)
@@ -131,12 +134,17 @@ SaveSelection save_selection(Ui& ui, const ObjectRef& host)
     return {selected, std::nullopt};
 }
 
-std::string save_label(const ReadContext& context, const ObjectRef& row)
+// The label, and whether it starts with the slot's own name ("Save data 03").
+std::pair<std::string, bool> save_label(const ReadContext& context, const ObjectRef& row)
 {
     auto& ui = context.ui;
     if (ui.rendered(ui.child(row, "Canvas_None"))) {
-        auto caption = ui.first_text(row, {"Txt_Nodata", "TextBox_CaptionNone"});
-        return caption.empty() ? context.language.text("saveload_empty") : caption;
+        // Title-screen bars put "Sin Imagen" (the thumbnail) in Txt_Nodata and
+        // the real "no saved data" caption in Txt_None, under a slot name Txt_Cap00.
+        auto caption = ui.first_text(row, {"Txt_None", "TextBox_CaptionNone", "Txt_Nodata"});
+        if (caption.empty()) caption = context.language.text("saveload_empty");
+        const auto slot = visible_line(ui, row, "Txt_Cap00");
+        return {phrase({slot, caption}), !slot.empty()};
     }
     if (!ui.rendered(ui.child(row, "Canvas_Detail")) &&
         !ui.rendered(ui.child(row, "Canvas_Title"))) return {};
@@ -144,9 +152,9 @@ std::string save_label(const ReadContext& context, const ObjectRef& row)
     const auto title = visible_line(ui, row, "TextBox_Title");
     const auto name = visible_line(ui, row, "TextBox_Name");
     if (title.empty() || name.empty()) return {};
-    return phrase({title, name, visible_line(ui, row, "TextBox_Level"),
-                   visible_line(ui, row, "TextBox_Area"), visible_line(ui, row, "TextBox_PlayTime"),
-                   visible_line(ui, row, "TextBox_TimeStamp")});
+    return {phrase({title, name, visible_line(ui, row, "TextBox_Level"),
+                    visible_line(ui, row, "TextBox_Area"), visible_line(ui, row, "TextBox_PlayTime"),
+                    visible_line(ui, row, "TextBox_TimeStamp")}), true};
 }
 
 ObjectRef gameover_widget(Ui& ui)
@@ -172,11 +180,14 @@ constexpr WindowKind windows[] = {
     {"Xcmn_Win01_C", "GameWindowCore"},
     {"Xcmn_Win00_C", "SystemWindowCore"},
     {"Xcmn_Win02_C", "NumberWindowCore"},
+    // DRAGON BALL CARD WARRIORS' confirmation window has no manager member.
+    {"C_Xcmn_Win00_C", {}},
 };
 
 std::vector<ObjectRef> window_candidates(Ui& ui, const WindowKind& kind)
 {
-    const auto owner = ui.child(ui.root(UiRoot::Windows), kind.manager_member);
+    const auto owner = kind.manager_member.empty() ? ObjectRef{}
+        : ui.child(ui.root(UiRoot::Windows), kind.manager_member);
     auto candidates = ui.instances(kind.class_name);
     if (owner) {
         std::erase(candidates, owner);
@@ -228,14 +239,25 @@ DialogChoice read_choices(Ui& ui, const ObjectRef& host)
         }
     }
 
+    // The card game's window has two fixed buttons instead of a row pool.
+    for (const auto member : {"Button_No", "Button_Yes"}) {
+        const auto button = ui.child(host, member);
+        if (ui.rendered(button)) rows.push_back(button);
+    }
+    // Pooled rows stay rendered without text; only labelled rows are choices.
+    std::erase_if(rows, [&](const ObjectRef& row) {
+        return ui.first_text(row, {"Txt_Choice", "ChoiceTxt", "Txt_Decision"}).empty();
+    });
+
     DialogChoice choice;
     choice.present = !rows.empty();
     for (const auto& row : rows) {
-        if (!ui.rendered(ui.child(row, "Img_Xwin01_List")) &&
-            !ui.rendered(ui.child(row, "BasePlate"))) continue;
+        const bool marked = ui.rendered(ui.child(row, "Img_Xwin01_List")) ||
+            ui.rendered(ui.child(row, "BasePlate")) || ui.rendered(ui.child(row, "Ins_Decision_On"));
+        if (!marked) continue;
         if (choice.selected) return {{}, {}, true, false};
         choice.selected = row;
-        choice.label = ui.first_text(row, {"Txt_Choice", "ChoiceTxt"});
+        choice.label = ui.first_text(row, {"Txt_Choice", "ChoiceTxt", "Txt_Decision"});
     }
     if (choice.present) return choice;
 
@@ -260,10 +282,21 @@ struct DialogView {
     bool guide{};
 };
 
+// A window listing Xcmn_Win01_List_C rows (difficulty, wishes) belongs to the
+// choice-list reader; global Yes/No rows left over from earlier prompts stay
+// rendered beside it and must not be read as its choices.
+bool list_window(Ui& ui, const ObjectRef& host)
+{
+    for (const auto& row : ui.children(host, "WL_ItemPlateCtn"))
+        if (ui.rendered(row) && ui.kind(row) == "Xcmn_Win01_List_C" && !visible_line(ui, row, "Txt_Item").empty())
+            return true;
+    return false;
+}
+
 DialogView read_dialog(Ui& ui, const ObjectRef& host, bool gameplay)
 {
     DialogView view;
-    if (!visible_root(ui, host)) return view;
+    if (!visible_root(ui, host) || list_window(ui, host)) return view;
     view.host = host;
     view.title_modal = ui.hd() && !gameplay && ui.visibility(host) == interactive;
     view.choice = read_choices(ui, host);
@@ -281,7 +314,7 @@ DialogView read_dialog(Ui& ui, const ObjectRef& host, bool gameplay)
         return view;
     }
 
-    for (const auto member : {"Txt_Detail", "WL_TxtDetail", "TextBox_Caption", "Txt_Detail_Item",
+    for (const auto member : {"Txt_Detail", "Txt_Msg", "WL_TxtDetail", "TextBox_Caption", "Txt_Detail_Item",
                               "TextBox_OldNum", "TextBox_NewNum", "Txt_Help", "WL_TxtHelp", "WL_WorkText"}) {
         const auto node = ui.child(host, member);
         if (gameplay && !view.choice.present && ui.rendered(ui.child(node, "ExMainTxt")) &&
@@ -403,18 +436,32 @@ Focus EntryMenus::choice_list(const ReadContext& context)
     auto& ui = context.ui;
     for (const auto& host : window_candidates(ui, windows[0])) {
         if (!visible_root(ui, host)) continue;
+        // Claim the window only with a single readable selection: the same
+        // window also hosts plain Yes/No prompts, which the dialog reader speaks.
         ObjectRef selected;
+        bool ambiguous = false;
         for (const auto& row : ui.children(host, "WL_ItemPlateCtn")) {
             if (!ui.rendered(row) || ui.kind(row) != "Xcmn_Win01_List_C" ||
                 !ui.rendered(ui.child(row, "Img_Xwin01_List"))) continue;
-            if (selected) return Focus{host};
+            ambiguous = static_cast<bool>(selected);
+            if (ambiguous) break;
             selected = row;
         }
-        if (!selected) continue;
+        if (!selected || ambiguous) continue;
         auto item = visible_line(ui, selected, "Txt_Item");
-        if (item.empty()) return Focus{host};
-        return {host, rendered_line(ui, host, "Txt_Title"), std::move(item), {},
-                rendered_line(ui, host, "Txt_Help"), {}, std::to_string(selected.generation)};
+        if (item.empty()) continue;
+        // Txt_Help describes the highlighted row (difficulty picker) unless the
+        // window has its own item description (gift list: "Selecciona un regalo."
+        // over "Aptitud de adulto +2, amistad +3"); then it is said once with the title.
+        auto title = rendered_line(ui, host, "Txt_Title");
+        auto help = rendered_line(ui, host, "Txt_Help");
+        auto described = rendered_line(ui, host, "Txt_Detail_Item");
+        if (!described.empty()) {
+            title = phrase({title, help});
+            help = std::move(described);
+        }
+        return {host, std::move(title), std::move(item), visible_line(ui, selected, "Txt_Num"),
+                std::move(help), {}, std::to_string(selected.generation)};
     }
     return {};
 }
@@ -424,7 +471,10 @@ Focus EntryMenus::title(const ReadContext& context)
     if (context.transition || context.gameplay) return {};
     auto& ui = context.ui;
     const auto host = title_widget(ui);
-    if (!host || ui.visibility(host) != interactive) {
+    // The card game's title draws as SelfHitTestInvisible while it takes input.
+    const bool cards = ui.kind(host) == "C_Gametitle_C";
+    const auto visibility = host ? ui.visibility(host) : std::nullopt;
+    if (!host || (visibility != interactive && !(cards && visibility == std::uint8_t{4}))) {
         clear_title();
         return {};
     }
@@ -438,7 +488,7 @@ Focus EntryMenus::title(const ReadContext& context)
 
     ObjectRef selected;
     for (const auto member : title_rows) {
-        const auto row = ui.child(host, member);
+        const auto row = ui.child(host, cards ? "C_" + std::string(member) : std::string(member));
         if (!ui.rendered(row) || !ui.rendered(ui.child(row, "Txt_Select"))) continue;
         if (selected) return Focus{host};
         selected = row;
@@ -469,11 +519,12 @@ Focus EntryMenus::save_load(const ReadContext& context)
     Focus focus{host};
     const auto selected = save_selection(context.ui, host);
     if (!selected.row) return focus;
-    const auto label = save_label(context, selected.row);
+    const auto [label, named] = save_label(context, selected.row);
     if (label.empty()) return focus;
     if (selected.logical_index) {
         const std::string ordinal = std::to_string(static_cast<std::int64_t>(*selected.logical_index) + 1);
-        focus.item = phrase({ordinal, label});
+        // A named slot needs no number; an unnamed empty one keeps it so it stays distinct.
+        focus.item = named ? label : phrase({ordinal, label});
         focus.selection_key = ordinal;
     } else {
         focus.item = label;

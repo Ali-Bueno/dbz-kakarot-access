@@ -9,18 +9,21 @@ namespace {
 
 struct InventoryLayout {
     std::uint32_t list, selection, records, main_text, tab_title, detail_title;
+    // Detail panes in spoken order: what the item does first, then where to get
+    // it, then its price. Painted as: status/info caption and value, flavour
+    // text, food effect/location caption and value, price.
     std::array<std::uint32_t, 6> detail;
 };
 
 constexpr InventoryLayout original_inventory{
     0x3e8, 0x618, 0x3f0, 0x4f0, 0x3b0, 0x540,
-    {0x548, 0x528, 0x530, 0x558, 0x550, 0x560}
+    {0x558, 0x550, 0x560, 0x528, 0x530, 0x548}
 };
 // HD's category commit (0x1e3ffb0), list painter (0x1e79350) and detail
 // painter (0x1e52930) establish these members independently of Original.
 constexpr InventoryLayout hd_inventory{
     0x420, 0x650, 0x428, 0x530, 0x3e8, 0x578,
-    {0x580, 0x560, 0x568, 0x590, 0x588, 0x598}
+    {0x590, 0x588, 0x598, 0x560, 0x568, 0x580}
 };
 
 struct DisplaySelection {
@@ -165,19 +168,52 @@ Focus Inventory::use_item(const ReadContext& context)
     auto& ui = context.ui;
     const auto host = ui.first_on_screen("Start_Item_C");
     if (!host) return {};
-    ObjectRef selected;
+    // The picker frames the target card with Pnl_Curs; food that feeds the
+    // whole party frames every card at once.
+    std::vector<ObjectRef> cards, marked;
     for (const auto& row : ui.children(host, "WL_Start_Party_Bars")) {
-        if (!ui.rendered(row)) continue;
-        if (selected) return {};
-        selected = row;
+        if (!ui.rendered(row) || ui.visible_text(ui.child(row, "Txt_Name")).empty()) continue;
+        cards.push_back(row);
+        if (ui.rendered(ui.child(row, "Pnl_Curs"))) marked.push_back(row);
     }
-    const auto name = ui.first_text(selected, {"Txt_Name01"});
-    if (name.empty()) return {};
-    const auto level = ui.first_text(selected, {"Txt_Lv01"});
-    const auto next = ui.first_text(selected, {"Txt_Lv02"});
+    if (marked.empty()) return {};
+    const auto& language = context.language;
+    const auto pair = [&](std::string text, std::string_view key) {
+        // "24511322/30952416" and "30952417 → 30952470" both read as two numbers.
+        for (const std::string_view separator : {"/", "\xe2\x86\x92"}) {
+            const auto at = text.find(separator);
+            if (at == std::string::npos) continue;
+            auto first = speak_text(std::string_view(text).substr(0, at));
+            auto second = speak_text(std::string_view(text).substr(at + separator.size()));
+            return format_level(language.text(key), first, second);
+        }
+        return speak_text(text);
+    };
+    const auto meter = [&](const ObjectRef& card, std::string_view label, std::string_view now,
+                           std::string_view preview) {
+        if (auto text = ui.visible_text(ui.child(card, now)); !text.empty())
+            return phrase({language.text(label), pair(std::move(text), "gauge_fmt")});
+        if (auto text = ui.visible_text(ui.child(card, preview)); !text.empty())
+            return phrase({language.text(label), pair(std::move(text), "value_change")});
+        return std::string{};
+    };
+    if (marked.size() > 1) {
+        if (marked.size() != cards.size()) return {};
+        std::string names;
+        for (const auto& card : cards) names = phrase({names, ui.visible_text(ui.child(card, "Txt_Name"))});
+        return Focus{host, language.text("itemuse_prompt"), format_level(language.text("itemuse_party"), names, {}),
+                     {}, {}, {}, "party"};
+    }
+    const auto& card = marked.front();
+    const auto name = ui.visible_text(ui.child(card, "Txt_Name"));
+    const auto level = ui.visible_text(ui.child(card, "Txt_Lv"));
+    const auto next = ui.first_text(card, {"Txt_Lv02"});
     const auto preview = !level.empty() && !next.empty()
-        ? format_level(context.language.text("itemuse_levelup"), level, next) : level;
-    return Focus{host, context.language.text("itemuse_prompt"), name, preview};
+        ? format_level(language.text("itemuse_levelup"), level, next) : level;
+    return Focus{host, language.text("itemuse_prompt"),
+                 phrase({name, preview, meter(card, "status_hp", "Txt_Num_Hp", "Txt_Num_Hp01"),
+                         meter(card, "status_ki", "Txt_Num_Sp", "Txt_Num_Sp01")}),
+                 {}, {}, {}, name};
 }
 
 Focus Inventory::dragon_balls(const ReadContext& context)
@@ -188,6 +224,8 @@ Focus Inventory::dragon_balls(const ReadContext& context)
     const auto list = ui.child(host, "UICmn00MenuList");
     Focus focus{host};
     focus.item = copy_list_line(ui, list, focus);
+    // Without enough balls the screen shows only its status message.
+    if (focus.item.empty()) focus.item = ui.first_text(host, {"Txt_Msg00"});
     if (!focus.item.empty()) focus.screen = context.language.start_list(1);
     return focus;
 }

@@ -480,6 +480,42 @@ Focus ShopMenus::common(const ReadContext& context)
     return focus;
 }
 
+Focus ShopMenus::minigame_rewards(const ReadContext& context)
+{
+    // The race reward page: a passive sheet of condition/reward rows, paged with LB/RB.
+    auto& ui = context.ui;
+    const auto host = ui.first_on_screen("Mgame_Win00_C");
+    if (!host || !ui.rendered(host)) return {};
+    // Long lines scroll as a marquee, drawn from a sub-text the plain readers skip.
+    const auto rich = [&](const ObjectRef& bar, std::string_view member) {
+        const auto widget = ui.child(bar, member);
+        if (!ui.rendered(widget)) return std::string{};
+        std::string found;
+        for (const auto part : {"mainTxt", "ExMainTxt", "SubTxt", "ExSubTxt"}) {
+            auto text = ui.property_text(ui.child(widget, part), "Text");
+            if (found.empty() && !text.empty()) found = std::move(text);
+        }
+        return speak_text(found);
+    };
+    std::string rows;
+    for (const auto member : {"Mgame_Bar00", "Mgame_Bar00_C_0", "Mgame_Bar00_C_1", "Mgame_Bar00_C_2", "Mgame_Bar00_C_9"}) {
+        const auto bar = ui.child(host, member);
+        if (!ui.rendered(bar)) continue;
+        auto condition = rich(bar, "Txt_Detail");
+        const auto reward = rich(bar, "Txt_Item");
+        if (condition.empty() && reward.empty()) continue;
+        if (ui.rendered(ui.child(bar, "Icon_Clear_S")))
+            condition = context.language.text("story_task_done") + " " + condition;
+        if (!rows.empty()) rows += ". ";
+        rows += phrase({condition, reward});
+    }
+    // Known gap: the condition and reward lines paint through a path no text
+    // getter reaches, so an unreadable page still announces itself and its page.
+    const auto page = widget_text(ui, host, "Txt_Page");
+    return Focus{host, widget_text(ui, host, "Txt_Cap00"), rows.empty() ? page : phrase({page, rows}),
+                 {}, {}, {}, page};
+}
+
 Focus ShopMenus::info(const ReadContext& context)
 {
     if (context.transition) return {};

@@ -35,52 +35,46 @@ constexpr std::uintptr_t hd_malloc_rva = 0x6e378f8;
 constexpr std::uintptr_t hd_malloc_function_rva = 0x2667440;
 constexpr std::uintptr_t hd_free_function_rva = 0x2666430;
 
+// Allocator and name-table calls are not fault-guarded: a fault there means
+// the engine's own state is corrupt, and swallowing it would leave its locks held.
 std::uintptr_t allocate_with_engine(std::uintptr_t entry, std::uintptr_t allocator,
-                                    std::size_t bytes, std::uint32_t alignment) noexcept
+                                    std::size_t bytes, std::uint32_t alignment)
 {
     using Malloc = std::uintptr_t(*)(std::uintptr_t, std::size_t, std::uint32_t);
-    __try {
-        return reinterpret_cast<Malloc>(entry)(allocator, bytes, alignment);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
-        return 0;
-    }
+    return reinterpret_cast<Malloc>(entry)(allocator, bytes, alignment);
 }
 
-bool lookup_engine_name(std::uintptr_t entry, NameId* target, const wchar_t* value) noexcept
+void lookup_engine_name(std::uintptr_t entry, NameId* target, const wchar_t* value)
 {
     using NameConstructor = void(*)(NameId*, const wchar_t*, unsigned);
-    __try {
-        // EFindName::FNAME_Find requests a lookup without adding to the name table.
-        reinterpret_cast<NameConstructor>(entry)(target, value, 0);
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
+    // EFindName::FNAME_Find requests a lookup without adding to the name table.
+    reinterpret_cast<NameConstructor>(entry)(target, value, 0);
 }
 
-bool invoke_event(std::uintptr_t entry, std::uintptr_t object,
-                  std::uintptr_t function, void* parameters) noexcept
+void free_with_engine(std::uintptr_t entry, std::uintptr_t allocator, std::uintptr_t allocation)
+{
+    using Free = void(*)(std::uintptr_t, std::uintptr_t);
+    reinterpret_cast<Free>(entry)(allocator, allocation);
+}
+
+int record_fault(unsigned long code, std::atomic<unsigned long>& fault) noexcept
+{
+    fault.store(code ? code : 1, std::memory_order_relaxed);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+// A fault inside ProcessEvent is survived once and then latched: every later
+// engine call is refused, because the interrupted frame may have left state behind.
+bool invoke_event(std::uintptr_t entry, std::uintptr_t object, std::uintptr_t function,
+                  void* parameters, std::atomic<unsigned long>& fault) noexcept
 {
     using ProcessEvent = void(*)(std::uintptr_t, std::uintptr_t, void*);
     __try {
         reinterpret_cast<ProcessEvent>(entry)(object, function, parameters);
         return true;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
+    __except (record_fault(GetExceptionCode(), fault)) {
         return false;
-    }
-}
-
-void free_with_engine(std::uintptr_t entry, std::uintptr_t allocator,
-                      std::uintptr_t allocation) noexcept
-{
-    using Free = void(*)(std::uintptr_t, std::uintptr_t);
-    __try {
-        reinterpret_cast<Free>(entry)(allocator, allocation);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
 
@@ -369,9 +363,8 @@ std::optional<NameId> Unreal421::find_name(std::wstring_view value)
         return std::nullopt;
     const std::wstring terminated_name(value);
     NameId result{};
-    if (!lookup_engine_name(entry, &result, terminated_name.c_str()) ||
-        result.index < 0 || result.number < 0)
-        return std::nullopt;
+    lookup_engine_name(entry, &result, terminated_name.c_str());
+    if (result.index < 0 || result.number < 0) return std::nullopt;
     if (result.index == 0 && _wcsicmp(terminated_name.c_str(), L"None") != 0)
         return std::nullopt;
     return result;
@@ -544,13 +537,36 @@ std::vector<ObjectRef> Unreal421::instances(std::string_view class_name)
         if (!live(type)) continue;
         for (const auto& object : objects_.for_class(type.address)) {
             const auto header = inspect(object);
-            if (header && !(header->flags & object_template))
+            if (header && !(header->flags & object_template) && !class_subobject(*header))
                 result.push_back(object);
         }
     }
     std::sort(result.begin(), result.end(),
               [](const auto& a, const auto& b) { return a.index < b.index; });
     return result;
+}
+
+// A widget owned by a class, a class default object or an archetype (a
+// Blueprint's WidgetTree or its WidgetArchetype) is design-time data, not a
+// live widget, even when the cooked build leaves the widget's own flags clear.
+bool Unreal421::class_subobject(const ObjectHeader& header)
+{
+    auto outer = header.outer;
+    for (unsigned depth = 0; outer && depth < 8; ++depth) {
+        const auto ref = capture(outer);
+        const auto owner = read<ObjectHeader>(outer);
+        if (!ref || !owner) return false;
+        // Keyed by generation: a reused address gets a new one.
+        auto cached = class_outers_.find(ref.generation);
+        if (cached == class_outers_.end()) {
+            if (class_outers_.size() > 65'536) class_outers_.clear();
+            const bool design = (owner->flags & object_template) || kind_of(ref).ends_with("Class");
+            cached = class_outers_.emplace(ref.generation, design).first;
+        }
+        if (cached->second) return true;
+        outer = owner->outer;
+    }
+    return false;
 }
 
 ObjectRef Unreal421::find(std::string_view path)
@@ -743,10 +759,10 @@ bool Unreal421::call(const ObjectRef& object, const ObjectRef& function,
         0x40, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57
     };
     const auto entry = base_ + (hd() ? hd_process_event_rva : process_event_rva);
-    if (!live(object) || !live(function) ||
+    if (call_fault_.load(std::memory_order_relaxed) || !live(object) || !live(function) ||
         read<std::array<std::uint8_t, expected.size()>>(entry) != expected)
         return false;
-    return invoke_event(entry, object.address, function.address, parameters);
+    return invoke_event(entry, object.address, function.address, parameters, call_fault_);
 }
 
 void Unreal421::release(std::uintptr_t allocation) const

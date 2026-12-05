@@ -274,6 +274,53 @@ public:
         return finite(point) ? std::optional(point) : std::nullopt;
     }
 
+    bool place(const ObjectRef& actor, WorldPoint position, double yaw_degrees) override
+    {
+        if (!is_a(actor, actor_type) || !in_world(actor) || !finite(position) || !std::isfinite(yaw_degrees))
+            return false;
+        const auto owner = engine_.find(actor_type);
+        alignas(16) std::array<std::uint8_t, 512> parameters{};
+        const auto function = [&](std::string_view name) -> ObjectRef {
+            constexpr auto native = 0x00000400u;
+            const auto field = engine_.field(owner, name);
+            if (!field || field->kind != "Function") return {};
+            const auto found = field->descriptor.object;
+            const auto size = engine_.parameter_size(found);
+            return size && *size <= parameters.size() && (engine_.function_flags(found).value_or(0) & native) ?
+                found : ObjectRef{};
+        };
+        const auto offset = [&](const ObjectRef& owner_function, std::string_view name, std::string_view kind,
+                                std::uint32_t size, std::string_view type = {}) -> std::optional<std::uint32_t> {
+            const auto field = engine_.field(owner_function, name);
+            const auto total = engine_.parameter_size(owner_function).value_or(0);
+            if (!field || field->kind != kind || field->size != size || field->dimension != 1 ||
+                field->offset + size > total) return std::nullopt;
+            if (!type.empty() && engine_.name_of(engine_.capture(engine_.property_type(*field))) != type)
+                return std::nullopt;
+            return field->offset;
+        };
+
+        const auto move = function("K2_SetActorLocation");
+        const auto at = offset(move, "NewLocation", "StructProperty", 12, "Vector");
+        const auto teleport = offset(move, "bTeleport", "BoolProperty", 1);
+        if (!move || !at || !teleport || !offset(move, "bSweep", "BoolProperty", 1)) return false;
+        const std::array<float, 3> location{static_cast<float>(position.x), static_cast<float>(position.y),
+                                            static_cast<float>(position.z)};
+        std::memcpy(parameters.data() + *at, location.data(), sizeof(location));
+        parameters[*teleport] = 1;
+        if (!engine_.call(actor, move, parameters.data())) return false;
+
+        const auto turn = function("K2_SetActorRotation");
+        const auto rotation = offset(turn, "NewRotation", "StructProperty", 12, "Rotator");
+        if (!turn || !rotation) return true;
+        parameters = {};
+        const std::array<float, 3> rotator{0.0f, static_cast<float>(yaw_degrees), 0.0f};
+        std::memcpy(parameters.data() + *rotation, rotator.data(), sizeof(rotator));
+        if (const auto physics = offset(turn, "bTeleportPhysics", "BoolProperty", 1)) parameters[*physics] = 1;
+        engine_.call(actor, turn, parameters.data());
+        return true;
+    }
+
     void begin_marker_read(Ui& ui) override
     {
         lookup_budget_ = 6;
@@ -1594,6 +1641,7 @@ struct WorldNavigation::Impl {
         observation.visible_limit_seconds = status.timers[1].seconds;
         observation.checkpoint = source.vector(host, WorldVector::RaceCheckpoint);
         observation.player = source.vector(host, WorldVector::RacePlayer);
+        ObjectRef robot_actor;
         if (!nonzero(observation.player)) observation.player.reset();
         if (nonzero(observation.checkpoint)) {
             const auto owner = ui.child(hud, "PlayerOwner");
@@ -1605,7 +1653,6 @@ struct WorldNavigation::Impl {
             }
             if (observation.player || observation.pawn) course_geometry(ui, host, observation);
             observation.camera = heading(source, ui.child(owner, "PlayerCameraManager"), WorldVector::CameraRotation);
-            ObjectRef robot_actor;
             if (observation.player) {
                 const auto robots = ui.instances("TwinFootBP_C");
                 for (const auto& robot : std::span(robots).first(std::min<std::size_t>(robots.size(), 4))) {
@@ -1631,6 +1678,15 @@ struct WorldNavigation::Impl {
             }
         }
         auto response = race.update(observation);
+        if (response.recover) {
+            const auto& target = *response.recover;
+            const bool placed = robot_actor &&
+                source.place(robot_actor, {target.position.x, target.position.y, target.position.z + 200.0},
+                             target.yaw_degrees);
+            if (placed && response.notice_count < response.notices.size())
+                response.notices[response.notice_count++] = RaceNotice::Recovered;
+            status.recovered = placed ? 1 : -1;
+        }
         status.distance_m = response.checkpoint_distance_m;
         return response;
     }

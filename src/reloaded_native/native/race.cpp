@@ -313,6 +313,8 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
     if (!guidance_checkpoint_ || distance(*guidance_checkpoint_, checkpoint) > 100.0) {
         guidance_checkpoint_ = checkpoint;
         booster_said_ = stop_said_ = jump_said_ = false;
+        progress_best_.reset();
+        progress_at_.reset();
     }
     if (!motion_origin_) motion_origin_ = player;
     const auto moved = ground_distance(*motion_origin_, player);
@@ -362,16 +364,52 @@ RaceResponse RaceGuidance::update(const RaceObservation& input)
     }
     if (course && course->ledge_jump) say(RaceNotice::Jump);
 
+    // Recovery, as the game itself does for a racer who falls in the water:
+    // a "jump" prompt that did not free the racer, or no progress along the
+    // surveyed route for a while, puts the robot back on the route further on.
+    // The course has rocks and cracks no survey models exactly, so finishing
+    // must not depend on a perfect route. Only while the player is pushing the
+    // stick: a racer who has let go is not trying to move.
+    bool recover{};
     const auto moved_at_least = immobile_origin_ ? ground_distance(*immobile_origin_, player) : 0.0;
     if (!immobile_at_ || moved_at_least > 150.0) {
         if (moved_at_least > 600.0) stuck_prompts_ = 0;
         immobile_origin_ = player;
         immobile_at_ = input.now;
+    } else if (course && input.robot && input.stick_pushed && !stopping && stuck_prompts_ >= 1 &&
+               input.now - *immobile_at_ >= 2000ms) {
+        recover = true;
     } else if (robot && input.stick_pushed && !stopping && stuck_prompts_ < 3 &&
                input.now - *immobile_at_ >= 2000ms) {
         immobile_at_ = input.now;
         ++stuck_prompts_;
         say(RaceNotice::Jump);
+    }
+
+    if (course && input.robot) {
+        if (!progress_at_ || !progress_best_ || course->remaining < *progress_best_ - 1000.0) {
+            progress_best_ = course->remaining;
+            progress_at_ = input.now;
+        }
+        // Standing still under a booster is the instruction there, not a lack of progress.
+        const auto patience = course->launch_ahead || course->launch_here ? 25000ms : 8000ms;
+        if (input.stick_pushed && input.now - *progress_at_ >= patience) recover = true;
+    } else {
+        progress_best_.reset();
+        progress_at_.reset();
+    }
+    if (recover && course) {
+        RaceRecovery recovery{course->ahead, course->ahead_yaw_degrees};
+        // That close to the end of the leg: onto the checkpoint itself, which counts it.
+        if (course->remaining <= 3500.0 && !course->launch_ahead) {
+            recovery.position = {checkpoint.x, checkpoint.y, checkpoint.z - 100.0};
+            recovery.yaw_degrees = std::atan2(checkpoint.y - player.y, checkpoint.x - player.x) * 180.0 / 3.14159265358979323846;
+        }
+        if (finite(recovery.position) && std::isfinite(recovery.yaw_degrees)) out.recover = recovery;
+        stuck_prompts_ = 0;
+        immobile_origin_ = player;
+        immobile_at_ = progress_at_ = input.now;
+        progress_best_.reset();
     }
 
     const auto* boost = select_ring(input, player, checkpoint);

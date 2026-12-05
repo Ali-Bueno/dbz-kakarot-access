@@ -27,6 +27,10 @@ struct RacePathAim {
     bool launch_ahead{};
     bool launch_here{};
     bool ledge_jump{};
+    // Where a stuck racer is put back: a fixed distance further along the
+    // route, never past a launch the racer still has to take.
+    WorldPoint ahead;
+    double ahead_yaw_degrees{};
 };
 
 class RacePath {
@@ -95,13 +99,21 @@ std::optional<RaceCount> race_checkpoint_count(std::string_view shown) noexcept;
 std::optional<unsigned> race_timer_seconds(std::string_view shown) noexcept;
 std::vector<RaceWaypoint> group_race_arrows(std::span<const RaceWaypoint> visible_arrows);
 
-enum class RaceNotice { Checkpoint, CheckpointChanged, LowTime, Booster, Stop, Jump };
+enum class RaceNotice { Checkpoint, CheckpointChanged, LowTime, Booster, Stop, Jump, Recovered };
+
+struct RaceRecovery {
+    WorldPoint position;
+    double yaw_degrees{};
+};
 
 struct RaceResponse {
     bool owns_audio{};
     bool silence{};
     std::optional<GuidanceCue> cue;
     std::optional<unsigned> checkpoint_distance_m;
+    // Set when the racer should be moved back onto the route; the caller
+    // performs the move and adds RaceNotice::Recovered only if it worked.
+    std::optional<RaceRecovery> recover;
     std::array<RaceNotice, 8> notices{};
     unsigned notice_count{};
 
@@ -128,7 +140,8 @@ private:
 
     RacePath path_;
     std::optional<GuidanceTime> seen_hud_, primary_at_, ring_at_, obstacle_at_, secondary_at_;
-    std::optional<GuidanceTime> position_at_, timer_at_, immobile_at_;
+    std::optional<GuidanceTime> position_at_, timer_at_, immobile_at_, progress_at_;
+    std::optional<double> progress_best_;
     std::optional<WorldPoint> previous_position_, motion_origin_, immobile_origin_;
     std::optional<WorldPoint> guidance_checkpoint_;
     std::optional<PlanarHeading> movement_;

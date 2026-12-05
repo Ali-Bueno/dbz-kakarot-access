@@ -4,6 +4,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <cstdio>
 #include <utility>
 
 namespace kakarot::native {
@@ -49,6 +50,12 @@ Runtime::Runtime(Unreal421& engine, const std::filesystem::path& mod_directory,
 void Runtime::register_readers()
 {
     dispatcher_.set_formatter([this](const auto& c, auto text) { return options_.format_markup(c, text); });
+    faults_.set_report([this](auto part, auto what, bool first) { report_fault(part, what, first); });
+    dispatcher_.set_faults(&faults_);
+    dispatcher_.set_commit([this](std::string_view adapter, const Focus& focus) {
+        log("[KakarotAccess.Reloaded] screen -> " + (adapter.empty() ? std::string("none")
+            : std::string(adapter) + (focus.screen.empty() ? "" : " | " + focus.screen)));
+    });
     register_notice("questreward", Notice::Reward);
     dispatcher_.add("choicelist", [this](const auto& c) { return entry_.choice_list(c); });
     dispatcher_.add("memory", [this](const auto& c) { return shell_.memory(c); });
@@ -81,6 +88,7 @@ void Runtime::register_readers()
     dispatcher_.add("shopcmn", [this](const auto& c) { return shops_.common(c); });
     dispatcher_.add("shopinfo", [this](const auto& c) { return shops_.info(c); });
     dispatcher_.add("questretry", [this](const auto& c) { return shops_.quest_retry(c); });
+    dispatcher_.add("minigamerewards", [this](const auto& c) { return shops_.minigame_rewards(c); });
     dispatcher_.add("shoplist", [this](const auto& c) { return shops_.list(c); });
     dispatcher_.add("cooking", [this](const auto& c) { return shops_.cooking(c); });
     dispatcher_.add("shop", [this](const auto& c) { return shops_.shop(c); });
@@ -143,6 +151,45 @@ std::uint64_t Runtime::speech_calls() const
     return speech_.calls();
 }
 
+void Runtime::report_fault(std::string_view part, std::string_view what, bool first)
+{
+    log("[KakarotAccess.Reloaded] reader fault in " + std::string(part) + ": " + std::string(what));
+    if (first && speech_.ready()) speech_.say(language_.text("reader_fault"), false, true);
+}
+
+void Runtime::report_frame_fault(std::string_view what, unsigned count)
+{
+    log("[KakarotAccess.Reloaded] frame fault #" + std::to_string(count) + ": " + std::string(what));
+    if (count == 1 && speech_.ready()) speech_.say(language_.text("reader_fault"), false, true);
+}
+
+void Runtime::write_census()
+{
+    SYSTEMTIME time{};
+    GetLocalTime(&time);
+    char name[48]{};
+    std::snprintf(name, sizeof name, "census-%04u%02u%02u-%02u%02u%02u.txt", time.wYear, time.wMonth,
+                  time.wDay, time.wHour, time.wMinute, time.wSecond);
+    const auto text = screen_census(engine_, ui_, dispatcher_.active(), dispatcher_.focus());
+    std::ofstream file(log_path_.parent_path() / name, std::ios::binary);
+    file << text;
+    const bool saved = static_cast<bool>(file);
+    log(std::string("[KakarotAccess.Reloaded] census ") + (saved ? "written: " : "failed: ") + name);
+    speech_.say(language_.text(saved ? "census_saved" : "census_failed"), true, true);
+}
+
+void Runtime::watch_engine_calls()
+{
+    const auto code = engine_.call_fault();
+    if (!code || engine_fault_reported_) return;
+    engine_fault_reported_ = true;
+    char hex[16]{};
+    std::snprintf(hex, sizeof hex, "0x%08lX", code);
+    log(std::string("[KakarotAccess.Reloaded] game function call faulted (") + hex +
+        "); further game function calls are disabled for this session.");
+    if (speech_.ready()) speech_.say(language_.text("reader_engine_fault"), false, true);
+}
+
 void Runtime::suspend()
 {
     dispatcher_.reset();
@@ -189,7 +236,7 @@ unsigned Runtime::read_keys()
         {VK_F1, Repeat}, {VK_F2, Controls, ToggleControls}, {VK_F8, TestVoice, Silence},
         {'M', 0, ToggleReader}, {VK_ESCAPE, Back}, {VK_F10, Objective},
         {VK_F11, StatNext, 0, StatPrevious}, {VK_F3, Radar, 0, Route},
-        {VK_F5, Where, 0, Companion}, {'V', Picker},
+        {VK_F5, Where, 0, Companion}, {'V', Picker}, {VK_F7, 0, Census},
         {VK_UP, Up}, {VK_DOWN, Down}, {VK_LEFT, Left}, {VK_RIGHT, Right}, {VK_RETURN, Confirm},
     };
     unsigned actions{};
@@ -203,6 +250,32 @@ unsigned Runtime::read_keys()
         key_down_[binding.key] = down;
     }
     return actions;
+}
+
+void Runtime::read_action_prompt(const ReadContext& context, std::string_view active, Clock::time_point now)
+{
+    // The field's "B Talk" / "Examine" prompt appears when something can be
+    // used. Say it once when it appears or changes; it flickers while moving,
+    // so it must stay gone for a moment before the same prompt is said again.
+    std::string text;
+    if (active.empty() && context.gameplay && settings_.action_prompts_enabled()) {
+        const auto core = ui_.child(ui_.first_on_screen("Xcmn_Action_Canvas_C"), "Ins_Core");
+        if (ui_.rendered(core)) text = speak_text(ui_.first_text(core, {"Ins_Txt"}));
+    }
+    if (text.empty()) {
+        if (action_spoken_.empty()) return;
+        if (!action_gone_) action_gone_ = now;
+        else if (now - *action_gone_ >= std::chrono::milliseconds(1500)) {
+            action_spoken_.clear();
+            action_gone_.reset();
+        }
+        return;
+    }
+    action_gone_.reset();
+    if (text == action_spoken_) return;
+    action_spoken_ = text;
+    log("action prompt: " + text);
+    speech_.say(std::move(text), false, true);
 }
 
 void Runtime::refresh_language()
@@ -314,7 +387,7 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
         audio_.stop();
         tone_live_ = false;
         ReadContext context{ui_, language_, now, field_visible, true};
-        read_map(context, map_pad, 0, false);
+        guarded("map", now, [&] { read_map(context, map_pad, 0, false); });
         if ((keys & Repeat) && config_.open()) speech_.say(config_.repeat(settings_, language_), true, true);
         return;
     }
@@ -327,13 +400,15 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
         }
         minigames_.reset();
         map_.set_foreground({});
-        read_map(context, map_pad, 0, false);
-        read_world(context, pad, keys, {});
+        guarded("map", now, [&] { read_map(context, map_pad, 0, false); });
+        guarded("navigation", now, [&] { read_world(context, pad, keys, {}); });
         return;
     }
-    if (!changing) field_.observe(context, was_field, competing && !was_field,
-                                   (keys & Back) || (pad.pressed & pad_back));
-    entry_.begin_poll(context);
+    if (!changing) guarded("field", now, [&] {
+        field_.observe(context, was_field, competing && !was_field,
+                       (keys & Back) || (pad.pressed & pad_back));
+    });
+    guarded("entry", now, [&] { entry_.begin_poll(context); });
     repeat_guide_ = (keys & Repeat) && last.empty();
     if ((keys & Repeat) && last == "community") community_.request_repeat(now);
     const auto request = !changing && !(keys & Silence) && (keys & Repeat) ? ReadRequest::Repeat
@@ -363,7 +438,8 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
     }
     entry_.set_foreground(dispatcher_.focus(), announced);
     community_.set_foreground(active == "community" ? dispatcher_.focus() : Focus{}, announced);
-    characters_.set_foreground(active == "status" ? dispatcher_.focus() : Focus{});
+    characters_.set_foreground(active == "status" || active == "party" || active == "skillcustom"
+                                  ? dispatcher_.focus() : Focus{});
     shops_.set_foreground(active == "cooking" ? dispatcher_.focus() : Focus{}, announced);
     books_.set_foreground(active == "results" ? dispatcher_.focus() : Focus{}, announced);
     map_.set_foreground(active == "map" ? dispatcher_.focus() : Focus{});
@@ -375,48 +451,62 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
         tone_live_ = false;
     }
     if (last == "fishing" && active != "fishing") minigames_.reset();
-    if (!changing && active == "community") {
+    if (!changing && active == "community") guarded("community", now, [&] {
         auto movement = community_.navigate(context, pad.pressed);
         if (!movement.empty()) speech_.say(std::move(movement), true, true);
-    }
-    if (!changing && !(keys & Silence) && (keys & (StatNext | StatPrevious))) {
-        auto text = characters_.status_step(context, (keys & StatNext) ? 1 : -1);
+    });
+    // The status sheet has no cursor of its own, so the d-pad steps the stat
+    // blocks there (README); F11 / Shift+F11 do the same from the keyboard.
+    constexpr std::uint16_t dpad_up = 0x0001, dpad_down = 0x0002;
+    const int pad_step = active == "status" ? ((pad.pressed & dpad_down) ? 1 : (pad.pressed & dpad_up) ? -1 : 0) : 0;
+    if (!changing && !(keys & Silence) && ((keys & (StatNext | StatPrevious)) || pad_step)) guarded("status", now, [&] {
+        auto text = characters_.status_step(context, pad_step ? pad_step : (keys & StatNext) ? 1 : -1);
         if (!text.empty()) speech_.say(options_.format_markup(context, text), true, true);
-    }
+    });
     if (!changing && !(keys & Silence)) {
-        const auto advance = quest_.update(context, active.empty() && !speech_.protected_now());
-        navigation_.objective_changed(advance.advanced, advance.finished, settings_.autotrack_enabled(), now);
-        if (!advance.announcement.empty())
-            speech_.say_protected(options_.format_markup(context, advance.announcement));
-        for (auto& line : battle_.read(context))
-            speech_.say(std::move(line), false);
-        const bool subtitle = active == "dialogue" || active == "choice";
-        const bool combat = !field_visible && static_cast<bool>(ui_.first_on_screen("Battle_Hud_P_Main_C"));
-        auto description = descriptions_.read(context, settings_.descriptions_enabled() && active != "loading",
-                                              subtitle, combat);
-        if (!description.empty()) speech_.say(std::move(description), false, true);
+        guarded("quest", now, [&] {
+            const auto advance = quest_.update(context, active.empty() && !speech_.protected_now());
+            navigation_.objective_changed(advance.advanced, advance.finished, settings_.autotrack_enabled(), now);
+            if (!advance.announcement.empty())
+                speech_.say_protected(options_.format_markup(context, advance.announcement));
+        });
+        guarded("battle", now, [&] {
+            for (auto& line : battle_.read(context))
+                speech_.say(std::move(line), false);
+        });
+        guarded("action", now, [&] { read_action_prompt(context, active, now); });
+        guarded("descriptions", now, [&] {
+            const bool subtitle = active == "dialogue" || active == "choice";
+            const bool combat = !field_visible && static_cast<bool>(ui_.first_on_screen("Battle_Hud_P_Main_C"));
+            auto description = descriptions_.read(context, settings_.descriptions_enabled() && active != "loading",
+                                                  subtitle, combat);
+            if (!description.empty()) speech_.say(std::move(description), false, true);
+        });
     }
-    read_world(context, pad, keys, active);
-    if (!changing && active == "map" && !(keys & Silence)) {
+    guarded("navigation", now, [&] { read_world(context, pad, keys, active); });
+    if (!changing && active == "map" && !(keys & Silence)) guarded("map", now, [&] {
         auto map_update = map_.update(context, speech_.protected_now());
         for (auto& line : map_update.speech) line.text = options_.format_markup(context, line.text);
         submit(std::move(map_update.speech));
         if (map_update.read_objective && !quest_.map_text().empty())
             speech_.say(options_.format_markup(context, quest_.map_text()), false, true);
         if (!map_update.diagnostic.empty()) log(map_update.diagnostic);
-    }
-    read_map(context, map_pad, keys, active == "map");
+    });
+    guarded("map", now, [&] { read_map(context, map_pad, keys, active == "map"); });
     if (!changing && !(keys & Silence) && !navigation_.picker_open() &&
-        ((keys & Objective) || ((pad.pressed & 0x8000) && (pad.buttons & 0x0040)))) {
+        ((keys & Objective) || ((pad.pressed & 0x8000) && (pad.buttons & 0x0040)))) guarded("quest", now, [&] {
         auto text = race_status();
         if (text.empty()) text = quest_.read(context);
         speech_.say(options_.format_markup(context, text), true, true);
-    }
+    });
+    if (keys & Census) guarded("census", now, [&] { write_census(); });
     if (controls_auto_ && !changing && request != ReadRequest::Controls && !speech_.protected_now()) {
-        const auto screen = dispatcher_.focus().interrupt && active != "loading" && active != "tips" &&
-            active != "memory" && active != "dialogue" && active != "choice" ? active : std::string_view{};
-        auto text = keyhelp_.observe(context, options_, screen);
-        if (!text.empty()) speech_.say(std::move(text), false, true);
+        guarded("keyhelp", now, [&] {
+            const auto screen = dispatcher_.focus().interrupt && active != "loading" && active != "tips" &&
+                active != "memory" && active != "dialogue" && active != "choice" ? active : std::string_view{};
+            auto text = keyhelp_.observe(context, options_, screen);
+            if (!text.empty()) speech_.say(std::move(text), false, true);
+        });
     }
 }
 
@@ -437,7 +527,9 @@ void Runtime::frame(bool foreground)
         }
     }
     if (!foreground_) return;
+    watch_engine_calls();
     if (transition_.observe(engine_.world_observation(), now)) {
+        log("[KakarotAccess.Reloaded] world transition; readers reset");
         speech_.flush_pending();
         suspend();
     }
@@ -457,7 +549,7 @@ void Runtime::frame(bool foreground)
             gameplay = !changing && static_cast<bool>(ui_.first_on_screen("AT_UIMiniMapRadar"));
         }
         ReadContext context{ui_, language_, now, gameplay, changing, physical.pressed != 0};
-        read_map(context, physical, 0, active_map);
+        guarded("map", now, [&] { read_map(context, physical, 0, active_map); });
         return;
     }
     if (now >= next_poll_) next_poll_ = now + 100ms;

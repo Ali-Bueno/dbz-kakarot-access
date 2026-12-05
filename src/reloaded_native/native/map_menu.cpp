@@ -267,7 +267,10 @@ std::vector<MapMenu::TravelPoint> MapMenu::list(Ui& ui, const ObjectRef& host) c
     const auto& offsets = world_map_offsets(ui.hd());
     for (std::int32_t index = 0; index < native->count; ++index) {
         const auto entry = engine_->entry(host, index);
-        if (!entry || !entry->unlocked) continue;
+        // entry+0x11 gates only the d-pad stepping of destination select (state
+        // 0xC); in area select every drawn area is a valid destination although
+        // the byte reads 0 there (live 2026-12-04: only the off-Earth points had it).
+        if (!entry || (!entry->unlocked && native->phase != world_area_select)) continue;
         const auto icon = ui.capture(entry->icon);
         // Undiscovered destinations are not drawn. Only drawn icons are offered.
         if (!ui.rendered(icon) || ui.kind(icon) != "Map_World_Icon_C") continue;
@@ -312,7 +315,8 @@ bool MapMenu::select(Ui& ui, const ObjectRef& host, const TravelPoint& point) co
     if (!native || native->data != point.data || point.index < 0 || point.index >= native->count)
         return false;
     const auto entry = engine_->entry(host, point.index);
-    if (!entry || entry->icon != point.icon.address || !entry->unlocked || !ui.rendered(point.icon))
+    if (!entry || entry->icon != point.icon.address || !ui.rendered(point.icon) ||
+        (!entry->unlocked && native->phase != world_area_select))
         return false;
     if (native->selection == point.index) return true;
     return engine_->write_selection(host, point.index);
@@ -377,8 +381,31 @@ Focus MapMenu::read(const ReadContext& context)
     wake_disarm();
     Focus focus{host.ref};
     focus.screen = context.language.header(8);
+    // X opens the area's information panel over the map: who is here and the
+    // materials that can be gathered. Its rows sit in a scroll box, all listed.
+    if (const auto panel = ui.child(host.ref, "Map_World_Win"); ui.rendered(panel)) {
+        std::string rows;
+        for (const auto prefix : {"Map_Win_List00_", "Map_Win_List01_"}) {
+            for (unsigned i = 0; i < 60; ++i) {
+                const auto row = ui.child(panel, prefix + std::string(i < 10 ? "0" : "") + std::to_string(i));
+                if (!row) break;
+                if (ui.rendered(row)) rows = phrase({rows, first_label(ui, row, {"Txt_Name"})});
+            }
+        }
+        focus.screen = first_label(ui, panel, {"Txt_Cap00"});
+        const auto none = ui.rendered(ui.child(panel, "Txt_None")) ? first_label(ui, panel, {"Txt_None"}) : std::string{};
+        focus.item = phrase({none, first_label(ui, panel, {"Txt_Cap01"}), rows});
+        focus.selection_key = "info";
+        view_ = {Kind::World, host.ref, first_label(ui, host.ref, {"Txt_Area", "Txt_Name"}), host.transient};
+        return focus;
+    }
     // The hovered area. Empty means the free cursor is over open terrain.
     auto name = first_label(ui, host.ref, {"Txt_Area", "Txt_Name"});
+    // Over a town or landmark the banner also names the place itself.
+    if (const auto place = ui.child(host.ref, "Txt_Name"); ui.rendered(place)) {
+        auto spot = first_label(ui, host.ref, {"Txt_Name"});
+        if (!spot.empty() && spot != name) name = phrase({name, spot});
+    }
     focus.item = name.empty() ? context.language.text("map_empty") : std::move(name);
     focus.detail = help_line(ui);
     view_ = {Kind::World, host.ref, focus.item, host.transient};
@@ -660,6 +687,12 @@ void MapMenu::travel(const ReadContext& context, const ObjectRef& host, const Co
     const bool ok = (pressed & button_a) != 0;
     const bool info = (pressed & button_x) != 0;
     const auto command = std::exchange(key_, std::nullopt);
+    // Steering the analog cursor is a choice too: the d-pad pick stops pinning
+    // the game's selection, so Confirm goes where the cursor is.
+    if (pad.connected && pad.lx * pad.lx + pad.ly * pad.ly > 0.5f * 0.5f && selected_) {
+        selected_.reset();
+        last_name_.clear();
+    }
 
     if (points_.empty() && (!built_at_ || now - *built_at_ >= build_throttle)) {
         built_at_ = now;
@@ -725,7 +758,8 @@ void MapMenu::travel(const ReadContext& context, const ObjectRef& host, const Co
         move(held);
     }
     if (ok) choose();
-    if (info) speech.push_back({describe(context), true, true});
+    // Queued: X also opens the game's area panel, which is read with its own interrupt.
+    if (info) speech.push_back({describe(context), false, true});
     // Keep the game's selection on the player's choice so a stray hover of the
     // analog cursor cannot retarget the game's own Confirm.
     if (selected_ && *selected_ < points_.size()) select(ui, host, points_[*selected_]);
@@ -913,8 +947,10 @@ bool UnrealMapEngine::write_selection(const ObjectRef& host, std::int32_t index)
         return false;
     // The game's confirm core travels to whatever index it finds, locked or not.
     const auto chosen = entry(host, index);
-    if (!chosen || !chosen->unlocked) return false;
-    const auto target = host.address + world_map_offsets(engine_.hd()).selection;
+    const auto& offsets = world_map_offsets(engine_.hd());
+    const auto phase = kakarot::read<std::int32_t>(host.address + offsets.state);
+    if (!chosen || !phase || (!chosen->unlocked && *phase != world_area_select)) return false;
+    const auto target = host.address + offsets.selection;
     if (!guarded_store(target, index)) return false;
     return kakarot::read<std::int32_t>(target) == index;
 }

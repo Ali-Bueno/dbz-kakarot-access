@@ -165,6 +165,26 @@ std::string DescribeContract() {
     return WideToUtf8(json);
 }
 
+// A game update makes the pinned build unknown. Let the player keep playing,
+// without accessibility, until a matching KakarotAccess release exists.
+ExitCode OfferUnmoddedLaunch(const HostProfile& profile, Logger& log, std::wstring& userMessage) {
+    const std::wstring question =
+        L"DRAGON BALL Z: KAKAROT was updated, and this version of KakarotAccess does not support the new "
+        L"game version yet.\n\nStart the game without accessibility?";
+    const int answer = MessageBoxW(nullptr, question.c_str(), L"KakarotAccess",
+                                   MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND);
+    if (answer != IDYES) {
+        log.W(L"The player declined to start the updated game without accessibility.");
+        userMessage.clear();
+        return ExitCode::UnsupportedHost;
+    }
+    if (!LaunchWithoutAccessibility(profile, log)) {
+        userMessage = L"The game could not be started.";
+        return ExitCode::TargetUnavailable;
+    }
+    return ExitCode::Success;
+}
+
 ExitCode Run(const Options& options, const fs::path& root, Logger& log, std::wstring& userMessage) {
     PayloadManifest manifest;
     std::wstring error;
@@ -208,6 +228,8 @@ ExitCode Run(const Options& options, const fs::path& root, Logger& log, std::wst
     ExitCode hostResult = ValidateHost(profile, host, hostLock, log, userMessage);
     if (hostResult != ExitCode::Success) {
         log.W(L"Host rejected: " + std::wstring(ExitCodeName(hostResult)) + L": " + userMessage);
+        if (hostResult == ExitCode::UnsupportedHost && host.unknownBuild && !options.quiet && !options.verifyOnly)
+            return OfferUnmoddedLaunch(profile, log, userMessage);
         return hostResult;
     }
     struct LockGuard {
@@ -324,7 +346,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
         }
     }
     log.W(L"Exit " + std::to_wstring(static_cast<int>(result)) + L" (" + ExitCodeName(result) + L")");
-    if (result != ExitCode::Success && !options.quiet) {
+    if (result != ExitCode::Success && !options.quiet && !userMessage.empty()) {
         std::wstring text = userMessage + L"\n\nLog: " + log.Path().wstring();
         MessageBoxW(nullptr, text.c_str(), L"KakarotAccess", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     }

@@ -13,6 +13,7 @@ public:
     Focus info(const ReadContext& context);
     Focus quest_retry(const ReadContext& context);
     Focus list(const ReadContext& context);
+    Focus minigame_rewards(const ReadContext& context);
     Focus cooking(const ReadContext& context);
     Focus shop(const ReadContext& context);
     void set_foreground(const Focus& focus, bool announced);

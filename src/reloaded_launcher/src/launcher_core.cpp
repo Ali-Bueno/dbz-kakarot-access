@@ -747,6 +747,7 @@ ExitCode ValidateHost(const HostProfile& profile, HostIdentity& identity, HANDLE
     if (!supported) {
         CloseHandle(file);
         const std::wstring known = KnownEditionLabel(digest);
+        identity.unknownBuild = known.empty();
         userMessage = known.empty()
             ? L"This game executable is not the supported " + profile.label + L" Steam x64 build.\n"
               L"SHA-256: " + digest
@@ -768,6 +769,24 @@ ExitCode ValidateHost(const HostProfile& profile, HostIdentity& identity, HANDLE
     log.W(L"Host validated: " + profile.label + L" Steam x64 executable (" + profile.engine +
           L"); game root " + profile.gameRoot.wstring());
     return ExitCode::Success;
+}
+
+bool LaunchWithoutAccessibility(const HostProfile& profile, Logger& log) {
+    std::wstring command = L"\"" + profile.wrapper.wstring() + L"\"";
+    std::vector<wchar_t> buffer(command.begin(), command.end());
+    buffer.push_back(L'\0');
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    log.W(L"Starting the game without accessibility: " + command);
+    if (!CreateProcessW(profile.wrapper.c_str(), buffer.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                        profile.gameRoot.c_str(), &startup, &process)) {
+        log.Err(L"CreateProcessW(without accessibility)", GetLastError());
+        return false;
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
 }
 
 bool RouteSteamCommand(const fs::path& steamCommand, const fs::path& boundOriginalExecutable,

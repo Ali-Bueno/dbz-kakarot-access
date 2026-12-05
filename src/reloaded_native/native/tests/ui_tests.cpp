@@ -5,6 +5,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 
 namespace {
 
@@ -245,4 +246,35 @@ int main()
     require(!transition.observe(ObjectRef{}, now + 2300ms), "one missing sample must not flush a live screen");
     require(transition.observe(ObjectRef{}, now + 2650ms), "a persistently missing world must retire the prior owner");
     require(transition.observe(pooled, now + 2800ms) && transition.active(now + 2800ms), "new world re-arms the gate");
+
+    FaultIsolation faults;
+    std::vector<std::pair<std::string, bool>> reports;
+    faults.set_report([&](auto part, auto, bool first) { reports.emplace_back(std::string(part), first); });
+    Dispatcher isolated;
+    isolated.set_faults(&faults);
+    std::vector<std::string> commits;
+    isolated.set_commit([&](std::string_view adapter, const Focus&) { commits.emplace_back(adapter); });
+    bool broken = true;
+    isolated.add("broken", [&](const auto&) -> Focus {
+        if (broken) throw std::out_of_range("bad row");
+        return Focus{active_label, "Shop", "Senzu"};
+    });
+    isolated.add("title", [&](const auto&) { return Focus{current, "Main Menu", "Continue"}; });
+    lines = isolated.poll(context, ReadRequest::Automatic, false);
+    require(isolated.active() == "title" && lines.size() == 1, "a throwing reader must not silence the readers below it");
+    require(reports.size() == 1 && reports[0] == std::pair<std::string, bool>{"broken", true},
+            "the first fault must be reported as first");
+    require(commits.size() == 1 && commits[0] == "title", "the screen commit must name the claiming reader");
+    require(!faults.available("broken", now + 400ms), "a faulted reader must back off");
+    require(faults.available("broken", now + 600ms), "a faulted reader must be retried");
+    ReadContext later{view, language, now + 600ms};
+    isolated.poll(later, ReadRequest::Automatic, false);
+    require(reports.size() == 2 && !reports[1].second, "a repeated fault must not be reported as first");
+    require(!faults.available("broken", now + 600ms + 900ms), "the second fault must back off longer");
+    broken = false;
+    ReadContext recovered{view, language, now + 2s};
+    isolated.poll(recovered, ReadRequest::Automatic, false);
+    require(isolated.active() == "broken" && commits.back() == "broken", "a reader that stops throwing must recover");
+    for (unsigned i = 0; i < 20; ++i) faults.fault("loop", "again", now);
+    require(faults.available("loop", now + 30s), "backoff must be capped");
 }

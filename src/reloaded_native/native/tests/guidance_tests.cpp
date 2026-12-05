@@ -253,6 +253,37 @@ void surveyed_path_stops_at_a_launch()
            "native Area03 contains all five surveyed legs");
 }
 
+void stuck_robot_is_put_back_on_the_route()
+{
+    constexpr std::array points{RacePathPoint{{0, 0, 0}}, RacePathPoint{{10000, 0, 0}},
+                                RacePathPoint{{20000, 0, 0}}};
+    const std::array legs{RaceLeg{{20000, 0, 0}, points}};
+    RacePath path;
+    const auto aim = path.aim({1000, 0, 0}, legs[0].checkpoint, legs);
+    expect(aim && near(aim->ahead.x, 4500) && near(aim->ahead_yaw_degrees, 0),
+           "the recovery point is 35 meters further along the route");
+
+    for (const bool pushing : {false, true}) {
+        RaceGuidance guide;
+        RaceObservation input{.rendered_hud = true, .checkpoint = legs[0].checkpoint,
+                              .player = WorldPoint{1000, 0, 0},
+                              .robot = RaceBody{{1000, 0, 0}, heading_from_yaw(0)},
+                              .camera = heading_from_yaw(0), .stick_pushed = pushing, .surveyed_course = legs};
+        std::optional<RaceRecovery> recovered;
+        GuidanceTime at{};
+        for (int tick = 0; tick < 120 && !recovered; ++tick, input.now += 100ms) {
+            recovered = guide.update(input).recover;
+            at = input.now;
+        }
+        if (!pushing) {
+            expect(!recovered, "a racer who has let go of the stick is never moved");
+        } else {
+            expect(recovered && near(recovered->position.x, 4500) && at >= GuidanceTime{} + 2s && at <= GuidanceTime{} + 9s,
+                   "a robot that makes no progress while pushing is put back on the route further on");
+        }
+    }
+}
+
 }
 
 int main()
@@ -266,6 +297,7 @@ int main()
         race_hud_owns_audio_and_announces_only_rendered_changes();
         secondary_cues_fit_between_beacons();
         surveyed_path_stops_at_a_launch();
+        stuck_robot_is_put_back_on_the_route();
         std::cout << "Field and race guidance fixtures passed.\n";
         return 0;
     } catch (const std::exception& error) {

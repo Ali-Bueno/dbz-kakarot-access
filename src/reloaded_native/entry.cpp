@@ -55,6 +55,14 @@ std::uintptr_t image_base{};
 const GameBuild* active_build{};
 std::atomic<DWORD> game_thread{};
 bool failed{};
+// A fault that escapes every reader guard pauses the whole frame and retries,
+// waiting longer each time, instead of silencing the mod for the session.
+struct FrameBackoff
+{
+    unsigned faults{};
+    std::chrono::steady_clock::time_point retry{};
+};
+FrameBackoff backoff;
 std::filesystem::path mod_root;
 std::filesystem::path log_path;
 std::filesystem::path user_data;
@@ -180,6 +188,15 @@ void viewport_frame(std::uintptr_t viewport, float seconds)
     DWORD unbound{};
     game_thread.compare_exchange_strong(unbound, thread);
     if (thread != game_thread.load() || failed) return;
+    if (backoff.faults && Clock::now() < backoff.retry) return;
+    const auto frame_fault = [](std::string_view what) {
+        using namespace std::chrono_literals;
+        ++backoff.faults;
+        const auto shift = std::min(backoff.faults - 1, 6u);
+        backoff.retry = Clock::now() + std::min<Clock::duration>(500ms * (1u << shift), 30s);
+        if (runtime) runtime->report_frame_fault(what, backoff.faults);
+        else diagnostic(std::string("Native reader error before startup: ") + std::string(what));
+    };
     try {
         auto* engine = engine_host.load(std::memory_order_acquire);
         if (!engine || !engine->ready()) return;
@@ -214,11 +231,9 @@ void viewport_frame(std::uintptr_t viewport, float seconds)
         static FrameTiming timing;
         timing.sample(before_index, after_index, before_reader, Clock::now());
     } catch (const std::exception& exception) {
-        diagnostic(exception.what());
-        failed = true;
+        frame_fault(exception.what());
     } catch (...) {
-        diagnostic("Native reader error. Reader dispatch is disabled.");
-        failed = true;
+        frame_fault("unknown exception");
     }
 }
 

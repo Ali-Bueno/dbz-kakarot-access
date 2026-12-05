@@ -233,8 +233,8 @@ void save_reads_the_logical_ordinal_and_visible_slot(const Language& language, b
 
     const ReadContext context{ui, language, {}};
     const auto focus = reader.save_load(context);
-    require(focus.owner == host && focus.item == "8, Auto Save, Gohan, Level 28, 12:35",
-            "save reader must use the logical ordinal, selected bar and visible values");
+    require(focus.owner == host && focus.item == "Auto Save, Gohan, Level 28, 12:35",
+            "save reader must read the selected bar's visible values without a redundant ordinal");
     ui.node(name).painted = false;
     require(reader.save_load(context).item.empty(), "do not announce a half-filled recycled bar");
     ui.node(empty).slate = std::uint8_t{0};

@@ -30,6 +30,9 @@ public:
     virtual bool is_a(const ObjectRef& object, std::string_view path) = 0;
     virtual ObjectRef component_owner(const ObjectRef&) { return {}; }
     virtual std::optional<WorldPoint> vector(const ObjectRef& object, WorldVector kind) = 0;
+    // Teleports an actor (the race robot back onto its route). The only
+    // game-state write the guidance makes; signatures are verified first.
+    virtual bool place(const ObjectRef&, WorldPoint, double) { return false; }
     virtual std::optional<MarkerBounds> bounds(const ObjectRef&, bool) { return {}; }
     virtual std::optional<VisibilityHit> visibility_ray(const ObjectRef&, WorldPoint, WorldPoint,
                                                         const ObjectRef& = {}) { return {}; }
@@ -83,6 +86,8 @@ struct RaceStatusReading {
     std::string checkpoint;
     std::array<RaceTimerReading, 2> timers;
     std::optional<unsigned> distance_m;
+    // 1 when the robot was put back on the route this update, -1 when that failed.
+    int recovered{};
 };
 
 struct WorldNavigationObservation {

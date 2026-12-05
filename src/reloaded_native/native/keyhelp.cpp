@@ -11,6 +11,19 @@ bool movement_texture(std::string_view name)
            name.starts_with("Stk_");
 }
 
+// The key-help textures carry PlayStation names whatever pad is shown; speak
+// them with the same Xbox-style names as every other button in the mod.
+std::string_view glyph_button(std::string_view texture)
+{
+    static constexpr std::pair<std::string_view, std::string_view> names[]{
+        {"Btn_L1", "LB"}, {"Btn_R1", "RB"}, {"Btn_L2", "LT"}, {"Btn_R2", "RT"}, {"Btn_L3", "L3"},
+        {"Btn_R3", "R3"}, {"Btn_Options", "Start"}, {"Btn_Pad", "Back"},
+    };
+    for (const auto& [name, token] : names)
+        if (name == texture) return token;
+    return {};
+}
+
 std::string_view pad_button(std::int64_t value)
 {
     static constexpr std::array<std::string_view, 21> by_slot{
@@ -36,7 +49,8 @@ ButtonGlyph button_glyph(const ReadContext& context, OptionsMenus& options, cons
         has_texture = true;
         const bool movement = movement_texture(texture);
         only_movement = only_movement && movement;
-        auto text = context.language.keyhelp(texture);
+        const auto pad = glyph_button(texture);
+        auto text = pad.empty() ? context.language.keyhelp(texture) : context.language.button(pad);
         if (text.empty() && movement) text = options.glyph(context, texture);
         if (text.empty()) continue;
         if (!caption.empty()) caption += context.language.text("combo_join");

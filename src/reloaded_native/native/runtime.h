@@ -2,6 +2,7 @@
 
 #include "audio.h"
 #include "book_and_results.h"
+#include "census.h"
 #include "character_menus.h"
 #include "community.h"
 #include "descriptions.h"
@@ -38,8 +39,24 @@ public:
     void frame(bool foreground);
     void log(std::string_view line);
     std::uint64_t speech_calls() const;
+    // Announces a fault that escaped every reader guard; the caller backs off.
+    void report_frame_fault(std::string_view what, unsigned count);
 
 private:
+    template<typename Work>
+    void guarded(std::string_view part, Clock::time_point now, Work&& work)
+    {
+        if (!faults_.available(part, now)) return;
+        try {
+            work();
+        } catch (const std::exception& error) {
+            faults_.fault(part, error.what(), now);
+        } catch (...) {
+            faults_.fault(part, "unknown exception", now);
+        }
+    }
+    void report_fault(std::string_view part, std::string_view what, bool first);
+    void watch_engine_calls();
     void register_readers();
     void register_notice(std::string_view id, Notice notice);
     void suspend();
@@ -49,12 +66,14 @@ private:
         Objective = 1u << 7, StatNext = 1u << 8, StatPrevious = 1u << 9,
         Radar = 1u << 10, Route = 1u << 11, Where = 1u << 12, Companion = 1u << 13,
         Picker = 1u << 14, Up = 1u << 15, Down = 1u << 16, Left = 1u << 17,
-        Right = 1u << 18, Confirm = 1u << 19
+        Right = 1u << 18, Confirm = 1u << 19, Census = 1u << 20
     };
+    void write_census();
     unsigned read_keys();
     void poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_pad,
               unsigned keys, Clock::time_point now);
     void refresh_language();
+    void read_action_prompt(const ReadContext& context, std::string_view active, Clock::time_point now);
     void read_config(ConfigEvent event);
     bool submit(std::vector<Utterance> lines);
     void read_map(const ReadContext& context, const ControllerSnapshot& pad, unsigned keys,
@@ -74,8 +93,10 @@ private:
     Speech speech_;
     Controller controller_;
     CueAudio audio_;
+    FaultIsolation faults_;
     Dispatcher dispatcher_;
     WorldTransition transition_;
+    bool engine_fault_reported_{};
     EntryMenus entry_;
     Community community_;
     FieldMenu field_;
@@ -99,6 +120,10 @@ private:
     WorldNavigation navigation_;
     std::vector<std::pair<std::string, Notice>> notice_ids_;
     std::array<bool, 256> key_down_{};
+    bool picker_keyboard_drain_{};
+    // Field action prompt ("Talk", "Examine"): last spoken text and when it went away.
+    std::string action_spoken_;
+    std::optional<Clock::time_point> action_gone_;
     unsigned pending_keys_{};
     Clock::time_point next_input_{};
     Clock::time_point next_poll_{};

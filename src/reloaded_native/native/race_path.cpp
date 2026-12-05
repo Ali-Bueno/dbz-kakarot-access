@@ -15,6 +15,8 @@ constexpr double launch_notice_range = 4000.0;
 constexpr double launched_height = 800.0;
 constexpr double ledge_radius = 600.0;
 constexpr double boost_radius = 1200.0;
+constexpr double recover_distance = 3500.0;
+constexpr double degrees = 180.0 / 3.14159265358979323846;
 constexpr std::size_t window = 8;
 
 // Coordinates and flags from the existing in-race Area03 terrain survey.
@@ -223,7 +225,10 @@ std::optional<RacePathAim> RacePath::aim(WorldPoint player, WorldPoint checkpoin
         double remaining{};
         for (std::size_t i = 0; i < end; ++i) remaining += length(i);
         const auto gap = ground_distance(player, points[0].position);
-        return RacePathAim{points[0].position, remaining + gap, gap <= launch_notice_range, gap <= launch_radius};
+        const auto next = points[1].position;
+        return RacePathAim{points[0].position, remaining + gap, gap <= launch_notice_range, gap <= launch_radius,
+                           false, points[0].position,
+                           std::atan2(next.y - points[0].position.y, next.x - points[0].position.x) * degrees};
     }
 
     const auto last_usable_segment = limit - 1;
@@ -279,9 +284,28 @@ std::optional<RacePathAim> RacePath::aim(WorldPoint player, WorldPoint checkpoin
         }
     }
 
+    WorldPoint ahead{};
+    double ahead_yaw{};
+    left = recover_distance;
+    fraction = closest.fraction;
+    for (auto i = best;; ++i) {
+        const auto from = points[i].position;
+        const auto to = points[i + 1].position;
+        const auto segment_length = length(i);
+        const auto rest = segment_length * (1.0 - fraction);
+        if (rest >= left || i == last_usable_segment) {
+            const auto point = segment_length > 0.0 ? std::min(1.0, fraction + left / segment_length) : 1.0;
+            ahead = interpolate(from, to, point);
+            ahead_yaw = std::atan2(to.y - from.y, to.x - from.x) * degrees;
+            break;
+        }
+        left -= rest;
+        fraction = 0.0;
+    }
+
     const auto launch_here = waiting_to_launch && ground_distance(player, points[limit].position) <= launch_radius;
     return RacePathAim{aim_position, remaining, waiting_to_launch && distance_to_launch <= launch_notice_range,
-                       launch_here, ledge_jump};
+                       launch_here, ledge_jump, ahead, ahead_yaw};
 }
 
 }
