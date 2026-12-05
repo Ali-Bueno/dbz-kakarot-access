@@ -181,8 +181,15 @@ fs::path BoundGameRoot(const PayloadManifest& manifest) {
 bool BindPackage(const fs::path& root, const fs::path& gameRoot, Logger& log, std::wstring& error) {
     PayloadManifest manifest;
     if (!LoadPayloadManifest(root, manifest, error)) return false;
-    const fs::path oldRoot = BoundGameRoot(manifest);
-    const fs::path newRoot = fs::absolute(gameRoot).lexically_normal();
+    // Compare and substitute folders without a trailing separator: the resolved root ends in one,
+    // a command-line argument usually does not, and a mismatch would eat the separator in AppConfig.
+    const auto bare = [](fs::path path) {
+        std::wstring text = path.lexically_normal().wstring();
+        while (text.size() > 3 && (text.back() == L'\\' || text.back() == L'/')) text.pop_back();
+        return fs::path(text);
+    };
+    const fs::path oldRoot = bare(BoundGameRoot(manifest));
+    const fs::path newRoot = bare(fs::absolute(gameRoot));
     const fs::path relative = manifest.hostPath.lexically_normal().lexically_relative(oldRoot);
     if (relative.empty() || relative.begin()->wstring() == L"..") {
         error = L"the package's host binding is not inside its game folder: " + manifest.hostPath.wstring();

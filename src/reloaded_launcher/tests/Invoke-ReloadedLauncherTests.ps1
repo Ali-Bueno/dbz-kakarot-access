@@ -422,18 +422,18 @@ Test-Case 'release launcher: --bind moves the package to another game folder and
         Set-PackageFile -Path $path -Bytes ([IO.File]::ReadAllBytes($path))   # own copy, not the shared hard link
     }
     $moved = Copy-LinkedPackage -Source $game -Destination (Join-Path $WorkRoot 'moved game folder')
-    $code = Invoke-Launcher -Root $root -Arguments @('--bind', $moved)
+    $code = Invoke-Launcher -Root $root -Arguments @('--quiet', '--bind', $moved)
     Assert-True ($code -eq 0) "bind returned $code"
     $payload = Get-Content -LiteralPath (Join-Path $root $contract.package.payloadManifest)
     Assert-True ($payload[2] -eq "host`t$(Join-Path $moved ($fixtureHost.Substring($game.Length).TrimStart('\')))") "host line: $($payload[2])"
     $config = Get-Content -Raw -LiteralPath (Join-Path $root "$($contract.package.reloadedDirectory)\$($contract.host.hd.appsDirectory)\$($contract.host.appId)\AppConfig.json")
-    Assert-True ($config.Contains(($moved -replace '\\', '\\'))) 'HD profile does not name the new folder'
+    Assert-True ($config.Contains(((Join-Path $moved 'dlc') -replace '\\', '\\'))) 'HD profile does not name the new folder with its separator'
     # The payload still verifies: the fixture host is refused for its hash (11), not the package (12).
     $code = Invoke-Launcher -Root $root -Arguments @('--verify', '--quiet')
     Assert-True ($code -eq 11) "verify after bind returned $code"
-    $code = Invoke-Launcher -Root $root -Arguments @('--bind', $game)
+    $code = Invoke-Launcher -Root $root -Arguments @('--quiet', '--bind', $game)
     Assert-True ($code -eq 0) "bind back returned $code"
-    $code = Invoke-Launcher -Root $root -Arguments @('--bind', (Join-Path $WorkRoot 'not a game'))
+    $code = Invoke-Launcher -Root $root -Arguments @('--quiet', '--bind', (Join-Path $WorkRoot 'not a game'))
     Assert-True ($code -eq 12) "bind to a folder without the game returned $code"
     Assert-True ((Get-Content -LiteralPath (Join-Path $root $contract.package.payloadManifest))[2] -eq "host`t$fixtureHost") 'a refused bind changed the package'
 }
