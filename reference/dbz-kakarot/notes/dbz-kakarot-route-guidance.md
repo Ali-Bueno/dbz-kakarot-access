@@ -19,13 +19,29 @@ a small script loops `kak.py route` (beacon pan/forward relative to the camera) 
 Not a bug: the beacon pans to the next leg while its cadence and the spoken distance follow the
 target. A cadence on the 1-2 m leg would sound like "arrived" all the time.
 
-## Still open
+## Boxed in: cliffs by the river (Area03)
 
 On the cliffs by the river near the start of Area03 the coarse survey path (300 cm steps up to
-48 m) keeps failing the live leg checks, so the route loops survey → `surveyed leg failed live
-checks` → search for 10-20 s. The beacon points straight at the target after 0.8 s of planning,
-which there means into the cliff. Next step: remember rejected survey legs (or the region) so the
-search does not offer the same survey again, and measure with the same drive.
+48 m) fails the live leg checks, and the local search that replaces it explores every reachable
+node (under `max_nodes`) without a path: the player is boxed in within the 30 m search radius.
+That exhausted search costs ~17 s at 48 traces per 100 ms poll, and two things repeated it:
+
+- the survey rejection was forgotten after 40 cm (`state->radius`), so the same survey came back;
+  it now holds for 10 m (`survey_rejection_radius`);
+- the 1.2 s / 3 m retry window started a new 17 s search while the player pushed at the cliff
+  (planning 90% of a 45 s drive; a 20 s hold still left 50%). An exhausted search
+  (`SearchStatus::Unavailable`) now holds the straight-line fallback with no time limit until the
+  player moves 10 m (`exhausted_retry_movement`) or the movement mode or target changes
+  (`clear_route` resets the retry).
+
+Re-driven 2026-12-05: one search, then a calm hold: "could not check a walking route; pointing
+straight at the target" and, while pushing, "blocked, try jumping or flying over it". The beacon
+there points into the cliff: a walking detour longer than 30 m is beyond the local search, so the
+player has to jump or fly. Still open: a cheaper way to prove "boxed in" than a 17 s exhaustive
+search, and the "blocked, try jumping or flying" wording before flight exists: flight is locked during the
+opening with Gohan until after the fishing-and-cooking mission (player, 2026-12-05), which is why
+taking off failed in that save. The stuck notice therefore no longer mentions flying ("Blocked.
+Look for another way or try jumping"); reading whether flight is unlocked could bring it back.
 
 ## Testing notes
 

@@ -2,6 +2,17 @@
 
 ---
 
+## 0.2.3 - 2026-12-05
+
+- **Cliffs by the river near the start.** When there is no walking path nearby, the mod kept
+  rechecking the route over and over, saying "checking route" for most of the time. Now it checks
+  once and says it couldn't find a walking route. It checks again when you've moved about ten metres,
+  taken off or landed, or picked another target. Tested in the game by driving Goku there.
+- **"Blocked" no longer tells you to fly.** It now says "Blocked. Look for another way or try
+  jumping": early in the story, with Gohan, you can't fly yet.
+
+---
+
 ## 0.2.2 - 2026-12-05
 
 **The radar's route guidance gets lost much less.** These changes were tested in the game by driving

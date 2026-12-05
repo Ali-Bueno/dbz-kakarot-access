@@ -229,6 +229,71 @@ void pushing_without_moving_reports_stuck()
     require(!route.update(request).stuck, "standing still without input is never stuck");
 }
 
+void a_boxed_in_player_is_not_searched_again_on_the_spot()
+{
+    using namespace std::chrono_literals;
+    TerrainFixture source;
+    source.wall = true;
+    source.no_floor = true;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, goal};
+    TerrainResult result;
+    for (unsigned i = 0; i < 400 && result.reason != "local route unavailable"; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Fallback && result.reason == "local route unavailable",
+            "the fixture must exhaust the local search");
+
+    // Pushing at the cliff, a few metres along it, seconds later: the same search would fail the
+    // same way, so the straight line holds without planning again.
+    const auto traces = source.traces;
+    source.state.position = {-400, 0, 110};
+    request.now += 60s;
+    result = route.update(request);
+    require(result.status == TerrainStatus::Fallback && source.traces == traces,
+            "an exhausted search was repeated before the player had really moved");
+
+    // Ten metres on, the area is new: plan again.
+    source.state.position = {-1100, 0, 110};
+    result = route.update(request);
+    require(result.status == TerrainStatus::Planning || source.traces != traces,
+            "moving well away from an exhausted search did not plan again");
+}
+
+void a_rejected_survey_is_not_offered_again_nearby()
+{
+    using namespace std::chrono_literals;
+    TerrainFixture source;
+    source.wall = true;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, goal};
+    TerrainResult result;
+    for (unsigned i = 0; i < 200 && result.status != TerrainStatus::Route; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Route, "the fixture must find a surveyed bypass");
+    source.no_floor = true;
+    for (unsigned i = 0; i < 20 && result.reason != "surveyed leg failed live checks"; ++i) result = route.update(request);
+    require(result.reason == "surveyed leg failed live checks", "the live check must reject the surveyed leg");
+
+    // The local search that replaces it finds a bypass, whose leg then fails a live check too.
+    source.no_floor = false;
+    for (unsigned i = 0; i < 200 && result.status != TerrainStatus::Route; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Route, "the local search must find the bypass");
+    source.no_floor = true;
+    for (unsigned i = 0; i < 20 && result.status != TerrainStatus::Fallback; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Fallback, "the local leg must fail without floor");
+
+    // Half a metre on, after the retry wait: a new search starts. The coarse survey rejected half a
+    // metre back must not be offered again (it looped the planner on cliffs).
+    source.no_floor = false;
+    source.state.position = {45, 0, 110};
+    request.now += 2s;
+    result = {};
+    for (unsigned i = 0; i < 200 && result.status != TerrainStatus::Route; ++i) result = route.update(request);
+    require(result.status == TerrainStatus::Route, "the local search must still find the bypass");
+    source.no_floor = true;
+    for (unsigned i = 0; i < 20 && result.status == TerrainStatus::Route; ++i) result = route.update(request);
+    require(result.reason != "surveyed leg failed live checks",
+            "a rejected survey was offered again a step away, looping the planner");
+}
+
 void closed_gate_exposes_direct_guidance()
 {
     TerrainFixture source;
@@ -403,6 +468,8 @@ int main()
     flying_detour_and_fallback();
     straying_from_the_route_plans_again();
     pushing_without_moving_reports_stuck();
+    a_boxed_in_player_is_not_searched_again_on_the_spot();
+    a_rejected_survey_is_not_offered_again_nearby();
     closed_gate_exposes_direct_guidance();
     current_leg_is_revalidated();
     walking_past_a_short_waypoint_preserves_forward_progress();

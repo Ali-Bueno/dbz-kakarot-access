@@ -138,9 +138,11 @@ void Runtime::log_route(const std::optional<TerrainResult>& terrain, Clock::time
     const bool fallback = terrain->status == TerrainStatus::Fallback;
     if (!fallback && (terrain->status != TerrainStatus::Planning || terrain->reason.empty())) return;
     auto line = std::string(fallback ? "route fallback: " : "route replan: ") + std::string(terrain->reason);
-    if (line == route_logged_ && route_logged_at_ && now - *route_logged_at_ < 10s) return;
+    // A held state repeats every poll: log it once, and again only after 10 s without it.
+    const bool repeat = line == route_logged_ && route_logged_at_ && now - *route_logged_at_ < 10s;
     route_logged_ = line;
     route_logged_at_ = now;
+    if (repeat) return;
     log("[KakarotAccess.Reloaded] " + line +
         (terrain->movement == TerrainMovement::Flying ? " (flying)" : " (on foot)"));
 }

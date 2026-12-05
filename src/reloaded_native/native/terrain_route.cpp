@@ -42,6 +42,16 @@ constexpr unsigned live_max_traces = 48;
 // leg is still collision-checked from the player's real position.
 constexpr double ground_pass_lateral = 150;
 constexpr double retry_movement = 300;
+// A coarse survey only checks floor at its 3 m nodes, so on cliffs it keeps offering legs the live
+// check rejects. Forgetting the rejection after 40 cm re-offered the same survey every few steps
+// (10-20 s planning loops, 2026-12-05); the local search covers the next 10 m instead.
+constexpr double survey_rejection_radius = 1000;
+// A local search that explored every reachable node without a path proves the player is boxed in
+// (a riverbank under cliffs): searching again from the same spot costs ~17 s and fails the same way,
+// and the retry window kept the planner busy 90% of the time (2026-12-05); a 20 s hold still left it
+// planning half the time. Hold the straight-line fallback, with no time limit, until the player has
+// moved this far, takes off or lands (movement change), or the target changes.
+constexpr double exhausted_retry_movement = 1000;
 // Stuck: input acceleration above this (cm/s^2; idle reads exactly 0, a held stick ~1e6) while the
 // character moves slower than 25 cm/s, for 1.5 s.
 constexpr double stuck_min_acceleration = 100;
@@ -1447,7 +1457,7 @@ struct TerrainRoute::Impl {
         target = request.target;
         goal = destination;
         const auto position = state->position;
-        if (survey_rejected_at && distance(position, *survey_rejected_at) > state->radius)
+        if (survey_rejected_at && distance(position, *survey_rejected_at) > survey_rejection_radius)
             survey_rejected_at.reset();
         const auto at_stop = [&](WorldPoint point) {
             return stops && std::ranges::any_of(stops->candidates(), [&](WorldPoint candidate) {
@@ -1460,12 +1470,13 @@ struct TerrainRoute::Impl {
         // A failed check is retried after 1.2 s, or sooner once the player has really moved: retrying
         // every 40 cm made rough ground alternate "checking route" / "could not check" (2026-12-05).
         if (retry_at && request.now < *retry_at &&
-            distance(position, retry_origin) < std::max(state->radius, retry_movement))
+            distance(position, retry_origin) < std::max(state->radius, retry_distance))
             return outcome(TerrainStatus::Fallback, retry_reason);
-        const auto retry = [&](std::string_view reason) {
+        const auto retry = [&](std::string_view reason, bool exhausted = false) {
             clear_route();
-            retry_at = request.now + std::chrono::milliseconds(1200);
+            retry_at = exhausted ? GuidanceTime::max() : request.now + std::chrono::milliseconds(1200);
             retry_origin = position;
+            retry_distance = exhausted ? exhausted_retry_movement : retry_movement;
             retry_reason = reason;
             return outcome(TerrainStatus::Fallback, reason);
         };
@@ -1528,7 +1539,7 @@ struct TerrainRoute::Impl {
             surveyed_path = search->surveying();
             search.reset();
             if (reply == SearchStatus::Unavailable || path.size() < 2) {
-                if (!surveyed_path) return retry("local route unavailable");
+                if (!surveyed_path) return retry("local route unavailable", reply == SearchStatus::Unavailable);
                 survey_rejected_at = position;
                 clear_route();
                 search.emplace(position, *goal, state->movement, stops);
@@ -1639,6 +1650,7 @@ struct TerrainRoute::Impl {
     std::optional<WorldPoint> survey_rejected_at;
     std::optional<GuidanceTime> retry_at;
     WorldPoint retry_origin;
+    double retry_distance{retry_movement};
     std::string_view retry_reason;
     std::vector<WorldPoint> path;
     std::size_t next{};

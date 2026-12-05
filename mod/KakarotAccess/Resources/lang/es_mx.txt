@@ -35,4 +35,4 @@ header.19 = Esferas del Dragón
 startlist.1 = Esferas del Dragón
 radar_cat_dragonball = Esferas del Dragón
 cat_dragonball = Esfera del Dragón
-nav_stuck = Bloqueado. Intenta saltar o volar por encima
+nav_stuck = Bloqueado. Busca otro camino o intenta saltar

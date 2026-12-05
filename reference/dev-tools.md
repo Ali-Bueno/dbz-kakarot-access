@@ -63,7 +63,7 @@ without the game (it shares the pipe name, so not while a development game is ru
 | `reload` / `host` | swap the core now / which core generation is running |
 | `log [n]` | (client side) last n lines of the current session's log |
 
-**No physical controller:** Unreal stops polling an XInput slot that was empty at start. The first `pad`/`stick` press posts a device-change notice so the game reads the slot, and from then on the slot stays "connected" at rest for that core's lifetime. A `deploy` swaps the core, so the game sees the controller disconnect and pauses on its (now spoken) notice: press Enter to dismiss it. The keyboard can be driven too (`SendInput` scan codes to the focused game), but W/A were seen doing nothing on the dev machine, so prefer `stick` for movement.
+**No physical controller:** Unreal stops polling an XInput slot that was empty at start. The first `pad`/`stick` press posts a device-change notice so the game reads the slot, and from then on the slot stays "connected" at rest for that core's lifetime. A `deploy` swaps the core, so the game sees the controller disconnect and pauses on its (now spoken) notice: press Enter to dismiss it. The keyboard can be driven too (`SendInput` scan codes to the focused game), but the movement keys are whatever the game's Field button settings say (the dev machine has Z/Q/S/D, an AZERTY layout, and A is the mineral radar), so prefer `stick` for movement.
 
 **Driving a route:** loop `route` → `stick <pan> <forward>` (normalized) a few times per second to follow the beacon like a player would; `log` then shows every `route fallback` / `route replan` / `route stuck` and planning that took over 0.8 s.
 
