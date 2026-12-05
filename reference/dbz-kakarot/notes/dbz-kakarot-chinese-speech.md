@@ -1,5 +1,8 @@
 # dbz-kakarot-chinese-speech
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Chinese game language produced corrupted speech. The cause was **not** in this mod: a UTF-8
 > bug in the simdutf copy bundled inside PRISM v0.16.7, reached only on AVX-512 CPUs.
 > Reported 2026-09-20, diagnosed and fixed 2026-09-21.

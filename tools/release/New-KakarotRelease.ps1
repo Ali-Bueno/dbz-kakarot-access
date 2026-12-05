@@ -27,6 +27,11 @@ if (-not $NativeDllPath) { $NativeDllPath = Join-Path $repo 'dist\reloaded-build
 if (-not $OutDir) { $OutDir = Join-Path $repo "dist\release-$Version" }
 if (Test-Path -LiteralPath $OutDir) { throw "Output folder already exists: $OutDir" }
 if (-not (Test-Path -LiteralPath $InstallerPath)) { throw "Installer not built: $InstallerPath (cargo build --release in the mod-installer repo)" }
+# The development host (KAKAROT_HOT_RELOAD) needs a separate core DLL and serves a debug pipe: never ship it.
+$dllText = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($NativeDllPath))
+if ($dllText.Contains('KakarotAccess.Core.dll')) {
+    throw "$NativeDllPath is the development host build; release from dist\reloaded-build (KAKAROT_HOT_RELOAD off)."
+}
 
 $package = Join-Path $OutDir 'KakarotAccess'
 & (Join-Path $repo 'package.ps1') -OutputPath $package -Version $Version -NativeDllPath $NativeDllPath `

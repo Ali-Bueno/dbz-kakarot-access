@@ -1,5 +1,8 @@
 # dbz-kakarot-radar-picker
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > DBZ Kakarot R3 radar target picker — input_bridge.dll XInput IAT hook to read+block the pad; modal category menu feeding the audio radar; VERIFIED in-game
 
 

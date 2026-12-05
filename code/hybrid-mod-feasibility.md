@@ -1,5 +1,8 @@
 # Hybrid Lua mod vs. C++-from-scratch — feasibility
 
+> **Lua era (history).** The architecture here (Lua + `mem_bridge.dll`) was replaced by the native
+> Reloaded-II mod in v0.2.0. The tail-gap table and the Ghidra findings still hold.
+
 **Question posed:** can the accessibility mod stay a Lua (UE4SS) mod with a small native
 assist, or does it need a full C++ mod written from scratch? And where does that native
 code go? (Constraint from the user: **it must NOT live in `prism_bridge.dll`** — that DLL

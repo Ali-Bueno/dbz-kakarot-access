@@ -1,5 +1,8 @@
 # dbz-kakarot-skillpalette-done
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Skill Palette reader SHIPPED 2026-07-13; reusable plate-border cursor pattern; GetSelectValue can be dead per-screen
 
 

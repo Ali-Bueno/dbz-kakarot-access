@@ -1,5 +1,8 @@
 # sparkingzero-reference-scope
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Only reuse SparkingZeroAccess's screen-reader bridge; avoid its heavy UE4SS patterns
 
 

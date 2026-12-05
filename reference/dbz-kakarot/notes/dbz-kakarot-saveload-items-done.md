@@ -1,5 +1,8 @@
 # dbz-kakarot-saveload-items-done
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > DBZ Kakarot — Save/Load + Items menu SHIPPED (2026-07-11, commits 29ba8c1/e158030/ecb71f9); two reusable techniques (churn-force opt-in, native flag for stale-UI empty detection)
 
 

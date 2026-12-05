@@ -47,6 +47,12 @@ private:
     bool foreground_{};
 };
 
+// Development pipe only (`pad` command): holds these XInput buttons, triggers and left-stick
+// values on the primary slot, on top of the physical controller, for the given time, so the game
+// and the mod both see them. 0 ms releases.
+void inject_pad(std::uint16_t buttons, std::uint8_t left_trigger, std::uint8_t right_trigger,
+                std::int16_t left_x, std::int16_t left_y, std::uint32_t milliseconds) noexcept;
+
 // Unattended testing only (KAKAROT_TEST_PAD=1): tells the test driver where the
 // race guidance points. Does nothing in a normal session.
 void publish_test_aim(std::uint32_t target, float pan, float forward, const float (&position)[3],

@@ -1,5 +1,8 @@
 # dbz-kakarot-perf-architecture
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > DBZ Kakarot perf architecture — VERIFIED CLOSED 2026-07-17 (cinematics + loading smooth, user-confirmed): screen directory, sticky-active registry, quiet mode, watch lane, scan budgets, pad_poll scheduler. Rules for future code.
 
 

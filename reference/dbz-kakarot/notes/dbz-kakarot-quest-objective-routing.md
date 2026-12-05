@@ -1,5 +1,8 @@
 # Quest objective routing — every objective kind, not just "collect N items"
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 *Investigation, 2026-09-08. Live-verified the same day (section below); the resolver is BUILT (see "What was built" at the end) but never played. Sources: `CXXHeaderDump\AT.hpp` /
 `AT_enums.hpp` and `UE4SS_ObjectDump.txt` (header sweep delegated; every offset below names its
 line), plus the mod's own `quest_objective.lua` / `nav_tracker.lua`.*

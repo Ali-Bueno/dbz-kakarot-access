@@ -6,7 +6,7 @@
 Authoritative UI structure for the DBZ Kakarot mod, mined from the UE4SS **CXX header dump** (Ctrl+H →
 `AT\Binaries\Win64\CXXHeaderDump\`; natives in `AT.hpp`, framework in `CFramework.hpp`). Full doc:
 `reference/dbz-kakarot/ui-map-and-roadmap.md`. See [dbz-kakarot-accessibility-plan](dbz-kakarot-accessibility-plan.md),
-[dbz-kakarot-input-icons-ref](dbz-kakarot-input-icons-ref.md), [ue4ss-screenreader-template](ue4ss-screenreader-template.md).
+[dbz-kakarot-input-icons-ref](dbz-kakarot-input-icons-ref.md).
 
 **Selection: no engine-wide index.** VERIFIED against the 80 MB `UE4SS_ObjectDump.txt` (2026-07-01, late
 session): the dump is the authority on Lua-callable API. **`GetSelectValue()->int32` is REFLECTED/callable**

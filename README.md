@@ -208,6 +208,30 @@ If this mod is useful to you, you can support my work with a one-time tip on Ko-
 
 ---
 
+## Project history: from UE4SS to Reloaded II
+
+The mod started on **UE4SS**, a general-purpose Lua scripting tool for Unreal games. Up to v0.1.16 it
+was about 40,000 lines of Lua, and it got the mod a long way, but continuing on it became unviable:
+
+- **Crashes nobody could prevent.** UE4SS's Lua checks whether a game object is still alive by
+  reading it, so an object the game had just freed could take the whole game down, beyond the reach
+  of any error handling in Lua. Sometimes the crash came minutes after the real cause, with nothing
+  in the log.
+- **Slow, stuttering menus.** Lua had no cheap way to know which screen was open, so the mod kept
+  searching the game's objects; each search cost around 65 ms, a visible slice of a frame.
+- **The wrong thread.** The game builds menus on a loading thread, and Lua running there could
+  corrupt the scripting engine. Large parts of the design existed only to work around that.
+- **Fragile installs.** UE4SS lives inside the game's binaries, needs its own files and settings, and
+  a game update could break it.
+
+In v0.2.0 the mod was ported to **native C++ loaded by Reloaded II**, building on buu420's native
+port. Every read of game memory is guarded, so a freed object is a failed read instead of a crash;
+the mod runs on the game's own frame and keeps an index of every game object, so knowing what is on
+screen costs almost nothing; one package covers the Original and HD editions. That cheap, constant
+view of the screen made new things possible: for example, the prompt that appears near anything you
+can use ("Talk", "Fish", "Pick up") is now spoken as soon as it appears, which the Lua version tried
+and never managed. The full story is in the [v0.2.0 changelog entry](CHANGELOG.md).
+
 ## For developers
 
 Build, architecture and iteration details are in [BUILD.md](BUILD.md). The reusable accessibility

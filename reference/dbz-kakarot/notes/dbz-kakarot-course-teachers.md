@@ -1,5 +1,8 @@
 # Full-course meal teachers — the R3 "Platos completos" group
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 Player request 2026-11-09: "a marker for the characters that teach the full-course meals; some I
 could only find by narrowing their position down from web guides, and some I cannot find at all".
 

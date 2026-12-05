@@ -23,6 +23,8 @@ native classes are complete from the title screen anyway; BP `_C` classes accumu
 screens, so take one Ctrl+H at the END of a session. Both flags are now commented in the game's
 `UE4SS-settings.ini` with the reason.
 
-Game text is NOT statically extractable: it lives in CC2's custom `Message/PLAT_X/<lang>/
-messageData.uexp` binary container, so the mod reads it at runtime. See
-[dbz-kakarot-dumps-convention](dbz-kakarot-dumps-convention.md) and [dbz-kakarot-engine-facts](dbz-kakarot-engine-facts.md).
+Game text lives in CC2's `Message/PLAT_W/<lang>/messageData` container (about 90k rows per
+language; the `.locres` files hold only engine text). **Corrected 2026-12-05:** it IS statically
+readable: `python tools/gamedata/kak_assets.py text <regex>` searches it and `key <id>` prints one
+message id in every language ([tools/gamedata](../../../tools/gamedata/README.md)). The mod itself
+still resolves message ids at runtime. See [dbz-kakarot-engine-facts](dbz-kakarot-engine-facts.md).

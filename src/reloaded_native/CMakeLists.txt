@@ -51,15 +51,29 @@ FetchContent_Declare(minhook
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(minhook)
 
-add_library(KakarotAccess.Native SHARED entry.cpp)
-target_link_libraries(KakarotAccess.Native PRIVATE minhook bcrypt)
 add_library(kakarot_native_runtime STATIC
-    native/census.cpp native/runtime.cpp native/runtime_navigation.cpp native/speech.cpp
-    native/world_navigation.cpp native/world_poi_observation.cpp)
+    native/census.cpp native/dev_commands.cpp native/runtime.cpp native/runtime_navigation.cpp
+    native/speech.cpp native/world_navigation.cpp native/world_poi_observation.cpp)
 target_include_directories(kakarot_native_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../libs/prism/include")
 target_compile_options(kakarot_native_runtime PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 target_link_libraries(kakarot_native_runtime PUBLIC kakarot_native_ui kakarot_native_platform kakarot_native_guidance)
-target_link_libraries(KakarotAccess.Native PRIVATE kakarot_native_runtime)
+
+# Release: one DLL. Development (-DKAKAROT_HOT_RELOAD=ON, its own build folder): a resident host
+# DLL that serves the development pipe and reloads KakarotAccess.Core.dll while the game runs.
+option(KAKAROT_HOT_RELOAD "Build the development host and a reloadable core DLL" OFF)
+if(KAKAROT_HOT_RELOAD)
+    add_library(KakarotAccess.Native SHARED entry.cpp dev_host.cpp)
+    target_compile_definitions(KakarotAccess.Native PRIVATE KAKAROT_HOT_RELOAD=1)
+    target_link_libraries(KakarotAccess.Native PRIVATE minhook bcrypt kakarot_unreal)
+    add_library(KakarotAccess.Core SHARED core.cpp)
+    target_compile_definitions(KakarotAccess.Core PRIVATE KAKAROT_CORE_DLL=1)
+    target_compile_options(KakarotAccess.Core PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+    target_link_libraries(KakarotAccess.Core PRIVATE kakarot_native_runtime)
+else()
+    add_library(KakarotAccess.Native SHARED entry.cpp core.cpp)
+    target_compile_options(KakarotAccess.Native PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+    target_link_libraries(KakarotAccess.Native PRIVATE minhook bcrypt kakarot_native_runtime)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
@@ -134,4 +148,10 @@ if(BUILD_TESTING)
     add_executable(kakarot_native_world_poi_tests native/tests/world_poi_observation_tests.cpp)
     target_link_libraries(kakarot_native_world_poi_tests PRIVATE kakarot_native_runtime)
     add_test(NAME kakarot_native_world_poi COMMAND kakarot_native_world_poi_tests)
+    if(KAKAROT_HOT_RELOAD)
+        add_executable(kakarot_dev_host_tests tests/dev_host_tests.cpp dev_host.cpp)
+        target_include_directories(kakarot_dev_host_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        add_dependencies(kakarot_dev_host_tests KakarotAccess.Core)
+        add_test(NAME kakarot_dev_host COMMAND kakarot_dev_host_tests $<TARGET_FILE:KakarotAccess.Core>)
+    endif()
 endif()

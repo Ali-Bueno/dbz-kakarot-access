@@ -10,32 +10,26 @@ included) — findings, dead ends, and the reasoning behind decisions.
 themselves live in [`CLAUDE.md`](../../../CLAUDE.md) / [`PRINCIPLES.md`](../../../PRINCIPLES.md); these
 notes are the evidence behind them.
 
+> **Era.** Notes dated before 2026-12 were written for the UE4SS + Lua mod (until v0.1.16). Their game
+> facts (offsets, widget names, Blueprint and C++ behaviour) still hold; their Lua mechanics, file
+> names (`*.lua`, `*_bridge.dll`, `kak_*` MCP tools, `crash_trail`) and tools are history. The native
+> mod and its tools are described in [CLAUDE.md](../../../CLAUDE.md) and [dev tools](../../dev-tools.md).
+>
 > Two conventions worth knowing before you read: **nothing here is a guessed value** — every offset
 > names the source that produced it (header dump, Ghidra, runtime memory diff). And a note that says
 > *PENDING in-game verify* means exactly that: written, compiled, never seen working.
-
-## Ground rules and working agreements
-
-| Note | What it settles |
-|---|---|
-| [Delegate recon sweeps](feedback-delegate-recon-sweeps.md) | Chains of dump/header greps get delegated; only pinpoint reads stay inline |
-| [Pane-live gate for new menus](feedback-pane-live-gate.md) | Pooled panes gate on visibility 0 + opacity — never `on_screen` + content (user directive, 2026-07-15) |
-| [Dumps convention](dbz-kakarot-dumps-convention.md) | Discovery dumps are `dump_*`, always in `mod/KakarotAccess/Scripts/dumps/`, never the game folder |
-| [Language preference](user-language-preference.md) | Conversation language for this project |
-| [Screenshots folder](user-screenshots-folder.md) | Where the user's captures land, and how to pair them with F7 dumps |
 
 ## Engine, tooling and reverse engineering
 
 | Note | What it settles |
 |---|---|
-| [Engine facts](dbz-kakarot-engine-facts.md) | UE 4.21 + UE4SS; the reflection rules that abort the game if broken |
-| [Decompilation setup](dbz-kakarot-decompilation-setup.md) | SteamStub DRM (unpack before Ghidra); hidden indices live in non-UPROPERTY tail gaps; `mem_bridge.dll` stays separate |
+| [Engine facts](dbz-kakarot-engine-facts.md) | UE 4.21 (HD: 4.27); reflection facts and engine traps |
+| [Decompilation setup](dbz-kakarot-decompilation-setup.md) | SteamStub DRM (unpack before Ghidra); hidden indices live in non-UPROPERTY tail gaps |
 | [Pak index (offline)](dbz-kakarot-pak-index.md) | 348k asset paths grep-able without launching the game; `LoadAllAssetsBefore*` must stay 0 |
 | [UI map](dbz-kakarot-ui-map.md) | Full UI/menu/dialogue/combat/nav structure from the CXX header dump |
 | [Input icons reference](dbz-kakarot-input-icons-ref.md) | The inline `<inputicon>` / KeyConfig glyph system |
 | [NPC names](dbz-kakarot-npc-names.md) | The resolver: feed `GetCharacterName` the **speakerID**, not the bare code — localized names for everyone |
 | [Item names](dbz-kakarot-item-names.md) | Naming collectibles / Dragon Balls: the chain is mapped, the last hop is untested |
-| [UE4SS screen-reader template](ue4ss-screenreader-template.md) | The reusable PRISM bridge, for the next UE4SS game |
 | [Reloaded-II port evaluation](reloaded-port-evaluation.md) | Moving off UE4SS: what buu420 published (no Kakarot port; Sparking Instinct is native C++ via Reloaded-II, no license), what carries over, suggested path |
 | [SparkingZero reference scope](sparkingzero-reference-scope.md) | Reuse its bridge only — not its hooking/polling design; and why its adapter-free menu architecture cannot work on this game's empty UI base classes |
 
@@ -46,7 +40,6 @@ notes are the evidence behind them.
 | [Crash ledger](dbz-kakarot-crash-bug.md) | **Every crash this mod has had, its signature and its fix.** Read before touching any UObject access |
 | [Movie audio stutter](dbz-kakarot-movie-stutter.md) | Why video and cutscene audio slowed down (title-root scans, null-owner fallbacks, quiet vetoed in battle scenes, the description clock), Matthew's measurement, the scan-free movie probe, and the live checklist |
 | [Performance architecture](dbz-kakarot-perf-architecture.md) | The screen directory, scan budgets, the watch lane, quiet mode — and the experiments that froze the game |
-| [UE4SS perf audit review (2026-07-28)](dbz-kakarot-ue4ss-perf-audit-2026-07-28.md) | The external audit, verified claim by claim: what was applied, and **why four of its cache proposals are rejected** |
 | [Community board](dbz-kakarot-community-board.md) | Board + emblem grid: mode machine, cursor offsets, the latency saga, d-pad panel navigation |
 | [Menu latency](dbz-kakarot-menu-latency.md) | Measured entry time per menu, the speech requeue traps, and the dev-channel virtual pad for unattended testing |
 | [Cutscene descriptions](dbz-kakarot-cutscene-descriptions.md) | Opening-through-Raditz coverage limits and reviewed ViddyScribe plugin test |
@@ -66,7 +59,7 @@ notes are the evidence behind them.
 
 | Note | What it settles |
 |---|---|
-| [STATUS history (to 2026-08-14)](dbz-kakarot-status-history.md) | **`STATUS.md` as it stood before the prune** — the full diary: derivations, refuted hypotheses, in-game reports, and every per-batch test plan. Grep here for *why*, not *where we are* |
+| [STATUS history (to 2026-12-05)](dbz-kakarot-status-history.md) | **`STATUS.md` as it stood before the prune** — the full diary: derivations, refuted hypotheses, in-game reports, and every per-batch test plan. Grep here for *why*, not *where we are* |
 | [Accessibility plan](dbz-kakarot-accessibility-plan.md) | The original plan and the running build log — the longest note here |
 | [Localization + config menu](dbz-kakarot-localization-config.md) | External TXT localization (13 languages) and the in-game config menu |
 | [Map travel + pending](dbz-kakarot-map-travel-and-pending.md) | The map open/close rule and the open TODO list as of 2026-07-10 |

@@ -1,5 +1,8 @@
 # dbz-kakarot-menu-latency
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 Menu entry latency, measured unattended on 2026-10-16 with the dev channel's virtual pad (see
 the end of this note). Time = virtual press to the first spoken line, from the speech ring's
 `os.clock` stamps (`kak_dev screen`) and the `screen -> <adapter> t=` commit lines in the log.

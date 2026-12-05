@@ -1,5 +1,8 @@
 # Race minigame ("driving") — how it works and how the mod guides it
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 Player report (2026-10-17): driving is not accessible. A player far into the game sent their
 save. The design below came from the CXX header dump, the pak index and the mod's own code, and was
 **verified live on 2026-10-18** in the story's driving-licence race. The results are at the end.

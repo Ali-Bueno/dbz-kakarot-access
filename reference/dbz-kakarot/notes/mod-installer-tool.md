@@ -1,5 +1,8 @@
 # mod-installer-tool
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Reusable config-driven mod installer (Rust/NWG) at D:\code\tools\mod-installer; GitHub-release installer for the accessibility mods
 
 

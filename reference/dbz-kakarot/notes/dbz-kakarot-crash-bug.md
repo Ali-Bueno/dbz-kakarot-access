@@ -1,5 +1,8 @@
 ## 2026-08-19 — `charnames` kills the session even with every sweep disabled
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 Two more kills, same signature as 2026-08-18: the dev channel logs the acknowledgement
 (`char name probe -> …`) and the log **ends there**. Both channels dead, dump file untouched.
 

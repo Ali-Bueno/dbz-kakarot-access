@@ -8,6 +8,8 @@ targets. Two kinds of material live here:
 - **Behavior specs** — prescriptive rules for how *our* mods must behave (e.g. `ui-accessibility/`).
 
 This is reference material, not project code. The playbook that *uses* it is [the root CLAUDE.md](../CLAUDE.md).
+The tools for investigating this game (offline assets, live pipe, hot reload) are described in
+[dev-tools.md](dev-tools.md).
 
 ## Layout
 

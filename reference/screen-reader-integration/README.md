@@ -69,8 +69,9 @@ stays in Lua and native code is a single small DLL.
 - Inside, the module does `LoadLibrary("prism.dll")` + `GetProcAddress` (CLAUDE.md §4 dynamic-loading
   path) and exposes `say/stop/is_speaking/detect/set_rate/set_volume/set_pitch` to Lua.
 - **Ship:** the Lua mod + `prism_bridge.dll` + `prism.dll` (+ `tolk.dll`) in the mod's `Scripts/`.
-- **Reference implementation:** `D:\code\unreal\UE4ss study\template` —
-  `src/prism_bridge/prism_bridge.c`, `mod/Scripts/screen_reader.lua`, `mod/Scripts/announcer.lua`.
+- **Reference implementation:** this mod up to v0.1.16 (git history: `src/prism_bridge/`,
+  `mod/KakarotAccess/Scripts/`). Since v0.2.0 the mod is native C++ on Reloaded-II and loads
+  `prism.dll` directly (`src/reloaded_native/native/speech.cpp`).
 
 This is the layout the other engines are measured against.
 

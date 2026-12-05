@@ -1,5 +1,6 @@
-#include "native/runtime.h"
+#include "core_abi.h"
 #include "launch_protocol.h"
+#include "ue421.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -7,10 +8,19 @@
 #include <bcrypt.h>
 #include <MinHook.h>
 
+#include <array>
 #include <atomic>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <string>
+
+#if KAKAROT_HOT_RELOAD
+#include "dev_host.h"
+#endif
 
 namespace {
 struct GameBuild
@@ -54,50 +64,17 @@ std::atomic<bool> started{};
 std::uintptr_t image_base{};
 const GameBuild* active_build{};
 std::atomic<DWORD> game_thread{};
-bool failed{};
-// A fault that escapes every reader guard pauses the whole frame and retries,
-// waiting longer each time, instead of silencing the mod for the session.
-struct FrameBackoff
-{
-    unsigned faults{};
-    std::chrono::steady_clock::time_point retry{};
-};
-FrameBackoff backoff;
 std::filesystem::path mod_root;
 std::filesystem::path log_path;
 std::filesystem::path user_data;
-// Reloaded keeps the mod loaded until process exit. Reader-owned handles
-// must never run finalizers under the DLL loader lock.
-std::atomic<kakarot::Unreal421*> engine_host{};
-kakarot::native::Runtime* runtime{};
-constexpr auto runtime_label = "Native accessibility runtime";
-
-using Clock = std::chrono::steady_clock;
-struct FrameTiming
-{
-    Clock::time_point started = Clock::now();
-    unsigned frames{};
-    double index_peak_ms{};
-    double reader_peak_ms{};
-
-    void sample(Clock::time_point before_index, Clock::time_point after_index,
-                Clock::time_point before_reader,
-                Clock::time_point after_reader)
-    {
-        using Milliseconds = std::chrono::duration<double, std::milli>;
-        index_peak_ms = std::max(index_peak_ms, Milliseconds(after_index - before_index).count());
-        reader_peak_ms = std::max(reader_peak_ms, Milliseconds(after_reader - before_reader).count());
-        ++frames;
-        if (after_reader - started < std::chrono::seconds(30)) return;
-        runtime->log("[KakarotAccess.Reloaded] native frame work: frames=" +
-                     std::to_string(frames) + " index max=" + std::to_string(index_peak_ms) +
-                     "ms readers max=" + std::to_string(reader_peak_ms) +
-                     "ms cumulative speech calls=" + std::to_string(runtime->speech_calls()));
-        started = after_reader;
-        frames = 0;
-        index_peak_ms = reader_peak_ms = 0;
-    }
-};
+std::wstring mod_root_text;
+std::wstring log_path_text;
+std::wstring user_data_text;
+kakarot::core_abi::Host core_host{};
+std::atomic<bool> hook_ready{};
+bool core_started{};
+bool core_failed{};
+bool ready_signaled{};
 
 std::filesystem::path module_path(HMODULE module)
 {
@@ -178,6 +155,10 @@ bool foreground_game()
     return owner == GetCurrentProcessId();
 }
 
+#if KAKAROT_HOT_RELOAD
+kakarot::DevHost* dev_host{};
+#endif
+
 void viewport_frame(std::uintptr_t viewport, float seconds)
 {
     original_tick(viewport, seconds);
@@ -187,53 +168,26 @@ void viewport_frame(std::uintptr_t viewport, float seconds)
     const auto thread = GetCurrentThreadId();
     DWORD unbound{};
     game_thread.compare_exchange_strong(unbound, thread);
-    if (thread != game_thread.load() || failed) return;
-    if (backoff.faults && Clock::now() < backoff.retry) return;
-    const auto frame_fault = [](std::string_view what) {
-        using namespace std::chrono_literals;
-        ++backoff.faults;
-        const auto shift = std::min(backoff.faults - 1, 6u);
-        backoff.retry = Clock::now() + std::min<Clock::duration>(500ms * (1u << shift), 30s);
-        if (runtime) runtime->report_frame_fault(what, backoff.faults);
-        else diagnostic(std::string("Native reader error before startup: ") + std::string(what));
-    };
-    try {
-        auto* engine = engine_host.load(std::memory_order_acquire);
-        if (!engine || !engine->ready()) return;
-        const auto before_index = Clock::now();
-        engine->set_viewport(viewport);
-        engine->index_slice();
-        const auto after_index = Clock::now();
-        if (!runtime) {
-            using Milliseconds = std::chrono::duration<double, std::milli>;
-            static const auto first_index = before_index;
-            static double warmup_peak_ms{};
-            warmup_peak_ms = std::max(warmup_peak_ms, Milliseconds(after_index - before_index).count());
-            if (!engine->initial_index_complete()) return;
-            runtime = new kakarot::native::Runtime(*engine, mod_root, log_path, user_data);
-            if (!runtime->start()) {
-                diagnostic(std::string(runtime_label) + " startup failed. Reader dispatch is disabled.");
-                failed = true;
-                return;
-            }
-            diagnostic(std::string(runtime_label) + " started on the game viewport thread. Index warmup " +
-                       std::to_string(Milliseconds(after_index - first_index).count()) +
-                       "ms elapsed, " + std::to_string(warmup_peak_ms) + "ms max per frame; reader startup " +
-                       std::to_string(Milliseconds(Clock::now() - after_index).count()) + "ms.");
+    if (thread != game_thread.load() || core_failed || !hook_ready.load(std::memory_order_acquire))
+        return;
+#if KAKAROT_HOT_RELOAD
+    if (!dev_host) dev_host = new kakarot::DevHost(mod_root, log_path, core_host, diagnostic);
+    const auto frame = dev_host->frame(viewport, foreground_game());
+#else
+    if (!core_started) {
+        core_started = true;
+        if (!KakCoreStart(&core_host)) {
+            diagnostic("Native core could not start. Reader dispatch is disabled.");
+            core_failed = true;
+            return;
         }
-        const auto before_reader = Clock::now();
-        runtime->frame(foreground_game());
-        static bool ready_signaled{};
-        if (!ready_signaled && runtime->ready()) {
-            ready_signaled = true;
-            signal_ready();
-        }
-        static FrameTiming timing;
-        timing.sample(before_index, after_index, before_reader, Clock::now());
-    } catch (const std::exception& exception) {
-        frame_fault(exception.what());
-    } catch (...) {
-        frame_fault("unknown exception");
+    }
+    const auto frame = KakCoreFrame(viewport, foreground_game());
+    if (frame == kakarot::core_abi::Frame::Stopped) core_failed = true;
+#endif
+    if (!ready_signaled && frame == kakarot::core_abi::Frame::Ready) {
+        ready_signaled = true;
+        signal_ready();
     }
 }
 
@@ -272,15 +226,18 @@ DWORD WINAPI initialize(void*)
                     return 0;
                 }
                 original_tick = reinterpret_cast<ViewportTick>(trampoline);
-                auto engine = std::make_unique<kakarot::Unreal421>(image_base, build.edition);
-                engine->reserve_index();
-                engine_host.store(engine.get(), std::memory_order_release);
+                mod_root_text = mod_root.wstring();
+                log_path_text = log_path.wstring();
+                user_data_text = user_data.wstring();
+                core_host = {kakarot::core_abi::version, image_base,
+                             build.edition == kakarot::Edition::Hd ? 1u : 0u,
+                             mod_root_text.c_str(), log_path_text.c_str(), user_data_text.c_str()};
+                hook_ready.store(true, std::memory_order_release);
                 if (MH_EnableHook(address) != MH_OK) {
-                    engine_host.store(nullptr, std::memory_order_release);
+                    hook_ready.store(false, std::memory_order_release);
                     diagnostic("Viewport hook could not be activated.");
                     return 0;
                 }
-                engine.release();
                 diagnostic(std::string("Supported ") + build.label +
                            " executable and viewport hook verified.");
                 return 0;

@@ -41,6 +41,12 @@ public:
     std::uint64_t speech_calls() const;
     // Announces a fault that escaped every reader guard; the caller backs off.
     void report_frame_fault(std::string_view what, unsigned count);
+    // Releases what the runtime installed in the game (input import patches, speech worker)
+    // before a development host swaps the core. Destroy the runtime right after.
+    void stop();
+    // One development-pipe command (dev_commands.cpp, reference/dev-tools.md). Read-only except
+    // `pad`, which presses buttons like a player would.
+    std::string dev_command(std::string_view line);
 
 private:
     template<typename Work>

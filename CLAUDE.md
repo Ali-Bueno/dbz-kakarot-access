@@ -24,21 +24,24 @@ convey spatial orientation or immediate feedback, gameplay faithful to the origi
    First build on a clean checkout: `cmake -S src/reloaded_native -B dist/reloaded-build -A x64`
    ([BUILD.md](BUILD.md)). Launcher: `pwsh -NoProfile -File src\reloaded_launcher\build.ps1`, tests in
    `src\reloaded_launcher\tests\Invoke-ReloadedLauncherTests.ps1`.
-2. **Package a dev build and deploy it** to the game, only while the game is closed:
-   ```
-   pwsh -NoProfile -File package.ps1 -OutputPath dist\dev-package -Version 0.2.1-dev.N `
-     -NativeDllPath dist\reloaded-build\Release\KakarotAccess.Native.dll `
-     -GameExecutable '<game>\AT\Binaries\Win64\AT-Win64-Shipping.exe' `
-     -PrismDllPath libs\prism\bin\prism.dll
-   robocopy dist\dev-package '<game>\KakarotAccess' /MIR /XD UserData Logs /XF installed-version.txt
-   ```
-   (robocopy exit 1–3 = success). If `AT-Win64-Shipping` is running, run a background wait-then-copy
-   instead of polling. Bump `-dev.N` every deploy so the log names the build. Dev builds skip the
-   update check. Game folder: `D:\games\steam\steamapps\common\DRAGON BALL Z KAKAROT`.
-3. **The player tests** (Spanish, NVDA, controller). Evidence comes back as the log
-   `<game>\KakarotAccess\Logs\KakarotAccess.Reloaded.log` (appends across sessions: start reading at
-   the last `Native reader package <version>` line) and **Ctrl+F7 censuses** (`Logs\census-*.txt`).
-   Move old censuses to `Logs\old` on deploy so the next one is unambiguous.
+2. **Try it in the running game without restarting it** ([dev tools](reference/dev-tools.md)). The game
+   has the development host installed (`python tools/dev/kak.py install`, game closed, once; it also
+   moves old censuses to `Logs\old`). For each change: `python tools/dev/kak.py deploy` rebuilds the
+   core and swaps it into the running game (~15 s plus build). Then check it yourself through the pipe
+   before asking the player: `kak.py screen` (which adapter claims the screen and what it said),
+   `kak.py census` (every on-screen text widget and its window), `kak.py find <Class>` /
+   `kak.py props <object>` (live reflected values), `kak.py speech 5`. `kak.py pad <button>` presses
+   controller buttons: ask first while the player is playing. Game folder:
+   `D:\games\steam\steamapps\common\DRAGON BALL Z KAKAROT`.
+   **When the user asks you to test something yourself, launch the game directly**
+   (`KakarotAccess\KakarotAccess-Launcher.exe`, `--hd` for HD; Steam asks which edition otherwise),
+   never start a New Game, and **close the game when you finish** (`taskkill /IM
+   AT-Win64-Shipping.exe /F`, only from a menu with nothing being saved) — user rule, 2026-12-05.
+3. **The player tests** what needs a human (Spanish, NVDA, controller). Their evidence is the log
+   `<game>\KakarotAccess\Logs\KakarotAccess.Reloaded.log` (`kak.py log`; it appends across sessions,
+   so read from the last `Native reader package <version>` line) and, when the pipe is not enough,
+   **Ctrl+F7 censuses** (`Logs\census-*.txt`). A build for other players is a release build
+   (`dist/reloaded-build`, one DLL, no pipe; §10).
 4. Update `STATUS.md` when a chunk is done; commit and push only when the user asks (§10).
 
 ## 2. Engine and editions — investigate before assuming
@@ -63,24 +66,28 @@ convey spatial orientation or immediate feedback, gameplay faithful to the origi
   is a failed read, not a crash. Prefer reading by property name over raw offsets; when a raw offset is
   unavoidable it is a named constant with its source (PRINCIPLES §5).
 
-### Three tools, three questions
+### Four tools, four questions
 
 | Tool | Answers | Use it for |
 |---|---|---|
-| **Census (Ctrl+F7)** and the header dumps | *What exists / what is on screen now* | Which widget holds the text, its parent chain to its window, visibility, viewport; radar sources; cinematic actors |
-| **Decompiler** (Ghidra, `code/ghidra/KakarotAT.gpr`) | *What the game does* | Hidden selection indices, private state, any **predicate the game computes** (locked / owned / available) |
+| **Game assets** (`tools/gamedata`, offline, `--hd` for HD) | *How the screen is built and what it says* | Widget trees, data tables (message ids resolved to text), every game string by message id in 15 languages (`text`, `key`), Blueprint bytecode (`bp`). Most UI widgets are animation shells: their logic is C++ (Ghidra) |
+| **Live pipe** (`kak.py census/screen/find/props`) or **Ctrl+F7 census** | *What exists / what is on screen now* | Which widget holds the text, its parent chain to its window, visibility, viewport; radar sources; cinematic actors; live property values |
+| **Decompiler** (Ghidra, `code/ghidra/KakarotAT.gpr`) | *What the game's C++ does* | Hidden selection indices, private state, any **predicate the game computes** (locked / owned / available) |
 | **Runtime memory diff** | *Which address holds this value* | Pinning an offset when the static scan is ambiguous |
 
-- **When a screen is silent, ask for ONE census with the text on screen** before theorising. It names
+- **When a screen is silent, take ONE census with the text on screen** before theorising
+  (`kak.py census`; ask the player for Ctrl+F7 only when no development host is running). It names
   the widget and its window outright; two or three censuses seconds apart show which text ADVANCES.
+- **Before a game session, ask the assets.** A widget tree, its localization keys and its Blueprint
+  graph answer most "which widget / what text / when does it change" questions with the game closed.
 - **Stop rule:** two capture rounds with no readable signal → switch to Ghidra. Every hidden selection
   index in this game (pause, field ring, community board, save/load, skill tree) turned out native.
 - The Ghidra analysis is already paid (a new question costs ~3 headless minutes). This game ships no
   C++ RTTI for its own classes; the way in is the **UFunction native-registration table** (name → exec
   thunk → impl), with names and offsets cross-checked against the dumps.
-- Static sources, offline: the UE4SS-era **`CXXHeaderDump\`** and **`UE4SS_ObjectDump.txt`** (Original
-  only) in `<game>\AT\Binaries\Win64\_ue4ss_disabled\dev-files\`, and `D:\code\tools\repak\pak_index.txt`
-  (every pak asset path). Grep these instead of re-deriving.
+- Static sources, offline: **`code/dumps/original/CXXHeaderDump\`** and **`UE4SS_ObjectDump.txt`**
+  (Original only; class layouts and offsets), and `D:\code\tools\repak\pak_index.txt` (every pak
+  asset path). Grep these instead of re-deriving.
 
 ## 3. Dependencies
 
@@ -103,9 +110,10 @@ shared Rust installer in `D:\code\tools\mod-installer` (config `configs/kakarot.
 - Audio navigation: [the guide](reference/audio-navigation/README.md). UI:
   [generic strategy](reference/ui-accessibility/generic-strategy.md),
   [inventories](reference/ui-accessibility/inventories.md).
-- `reference/UE4ss study/` and the Lua-era tools under `tools/` (`item-ids`, `race-paths`,
-  `read-crash-trail.ps1`) describe the old mod; their findings still hold, their outputs (`.lua` files)
-  no longer exist.
+- Tools: [development tools](reference/dev-tools.md) (development host, pipe, `kak.py`) and
+  [game assets](tools/gamedata/README.md). Notes written in the Lua era may cite tools and files that
+  were removed (Lua scripts, `tools/race-paths`, `tools/item-ids`, the UE4SS study): their game facts
+  still hold, the tools are in git history before the native cleanup.
 
 ## 6. Code map and architecture
 
@@ -113,17 +121,21 @@ shared Rust installer in `D:\code\tools\mod-installer` (config `configs/kakarot.
 
 | Area | Files |
 |---|---|
-| Entry, engine reflection, object index | `entry.cpp`, `ue421.*`, `object_index.h` |
+| Entry (host: executable check, viewport hook), core start/frame/stop, development host | `entry.cpp`, `core.cpp`, `core_abi.h`, `dev_host.*` |
+| Engine reflection, object index | `ue421.*`, `object_index.h` |
 | Poll loop on the game viewport thread, key/pad input, settings | `native/runtime*.cpp`, `input.*`, `settings.*` |
 | Screen dispatcher (ordered, first match wins) | `native/dispatcher.*`, registrations in `runtime.cpp` |
 | Widget access: visibility, `on_screen`, `visual_parent`, text, children | `native/ui.*` (`ReadContext` in `reader.h`) |
 | Screen readers (adapters) | `entry_menus`, `shell_menus`, `options_menus`, `shop_menus`, `character_menus`, `community`, `inventory`, `map_menu`, `field_menu`, `book_and_results`, `minigame_prompts`, `keyhelp`, `hud`, `notices`, `dialogue`, `descriptions` |
 | Radar, guidance, routes, races | `world_navigation`, `world_poi_observation`, `guidance`, `terrain_route`, `orb_*`, `race*` |
 | Output | `speech.*` (PRISM sink), `audio.*` (cues), `localization.*` |
-| Diagnostics | `census.*` (Ctrl+F7) |
+| Diagnostics | `census.*` (Ctrl+F7), `dev_commands.cpp` (pipe commands) |
 
 - `src/reloaded_launcher/` — `KakarotAccess-Launcher.exe` (bind, Steam launch, update check).
   `package.ps1` builds the package; `tools/release/New-KakarotRelease.ps1` the release assets.
+- `tools/dev/` — `kak.py` (install/deploy the development host, pipe client), `autodrive.ps1` (race
+  driver). `tools/gamedata/` — offline asset reader. `code/` — Ghidra project, decompiled
+  functions, dumps (`code/dumps/`, `code/assets/` are local caches, not in git).
 - Text: `mod/KakarotAccess/Resources/lang/*.txt` (13 languages + `es_mx` overlay). **The files win
   over the built-in tables in `localization.cpp`**: a new or changed phrase goes into **all 13 files**,
   or players hear the old wording or English. Sounds: `Resources/sounds`.

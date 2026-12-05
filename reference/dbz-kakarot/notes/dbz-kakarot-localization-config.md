@@ -1,5 +1,8 @@
 # dbz-kakarot-localization-config
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Pre-release batch — external-TXT localization (13 langs), L3+R3 config menu, settings.lua, double-R3 explore-toggle fix
 
 

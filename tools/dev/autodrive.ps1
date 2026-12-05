@@ -5,7 +5,7 @@
 # while its window has focus. Records the track to a CSV
 # (t, target, x, y, z, aim x, y, z, pan, forward). See the race minigame note, last section.
 param([int]$Seconds = 240, [string]$Mode = 'car', [double]$Gain = 1.6, [switch]$NoBrake,
-      [string]$Log = (Join-Path $PSScriptRoot '..\..\dist\KakarotAccess\Logs\KakarotAccess.Reloaded.log'),
+      [string]$Log = (Join-Path ($env:KAKAROT_GAME ?? 'D:\games\steam\steamapps\common\DRAGON BALL Z KAKAROT') 'KakarotAccess\Logs\KakarotAccess.Reloaded.log'),
       [string]$Csv = (Join-Path $env:TEMP 'autodrive.csv'))
 if (-not ('KakarotAutoDrive' -as [type])) {
 Add-Type @'

@@ -1,5 +1,8 @@
 # dbz-kakarot-engine-facts
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > DBZ Kakarot engine/install facts — UE 4.21, exe path, modding framework UE4SS
 
 

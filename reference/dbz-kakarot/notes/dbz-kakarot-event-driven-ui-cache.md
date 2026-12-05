@@ -1,5 +1,8 @@
 # dbz-kakarot-event-driven-ui-cache
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > REVERSED — never feed UI caches from NotifyOnNewObject in Lua; UE4SS delivers it on the async LOADER thread and it corrupts the lua_State (crashed Kakarot twice, 2026-07-14). Poll cached refs instead.
 
 
@@ -40,4 +43,4 @@ poisoned entry was inserted at the HEAD of the cached list, shadowing the real s
   RemoteObject rather than nil, so `arr ~= nil` is NOT a validity check and a raw `GetArrayNum` on it is
   the uncatchable throw. Migrated: skillcustom, skilltree, tutorials, status, ui_archetypes.
 
-Related: [dbz-kakarot-crash-bug](dbz-kakarot-crash-bug.md), [dbz-kakarot-engine-facts](dbz-kakarot-engine-facts.md), [ue4ss-screenreader-template](ue4ss-screenreader-template.md).
+Related: [dbz-kakarot-crash-bug](dbz-kakarot-crash-bug.md), [dbz-kakarot-engine-facts](dbz-kakarot-engine-facts.md).

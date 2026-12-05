@@ -1,5 +1,8 @@
 # Speech arbitration — who gets to talk, and when a cached line is a lie
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 *Written 2026-09-07, from one user report: "there are mod messages that mix into dialogues, or get
 repeated after a loading screen or whatever… and the objective reader on L3 + Triangle doesn't
 update, it reads out objectives from quests I already finished."*

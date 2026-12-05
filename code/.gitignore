@@ -8,3 +8,8 @@ ghidra/*.lock
 ghidra/*.lock~
 *.gzf
 ghidra/*.log
+
+# Extracted game assets (tools/gamedata cache) — regenerable, huge
+assets/
+# Header and object dumps (from the UE4SS era, Original edition) and the extracted-asset cache
+dumps/

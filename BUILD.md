@@ -40,11 +40,20 @@ The launcher tests use fixture executables and a temporary profile pointer. `-Li
 
 | Path | Responsibility |
 | --- | --- |
-| `src/reloaded_native/entry.cpp` | Reloaded entry point, binary identity checks, and viewport dispatch |
+| `src/reloaded_native/entry.cpp` | Reloaded entry point, binary identity checks, and the viewport hook |
+| `src/reloaded_native/core.cpp`, `core_abi.h` | The core the hook drives: object index, reader runtime, fault backoff |
+| `src/reloaded_native/dev_host.cpp` | Development only: hot-swappable core and the `\\.\pipe\KakarotAccess.Dev` pipe |
 | `src/reloaded_native/native/` | Native menus, dialogue, descriptions, navigation, input, settings, audio, and PRISM |
 | `src/reloaded_native/native/tests/` | Reader, navigation, input, and speech fixtures |
 | `src/reloaded_launcher/` | Native launcher, Steam edition routing, dependency pins, and package fixtures |
 | `mod/KakarotAccess/Resources/` | UTF-8 messages and WAV cues |
 | `package.ps1` | Assemble and verify a native release package |
+
+## Development build (hot reload)
+
+`python tools/dev/kak.py install` (game closed) builds `dist/dev-build` with `-DKAKAROT_HOT_RELOAD=ON`
+and deploys it; `python tools/dev/kak.py deploy` then swaps a rebuilt core into the running game.
+Never release from that folder: `tools/release/New-KakarotRelease.ps1` refuses its host DLL. Details:
+[development tools](reference/dev-tools.md).
 
 See [the launcher contract](src/reloaded_launcher/README.md) for the package layout and [the installation section](README.md#installation-and-steam-launch) for Steam Launch Options. Record gameplay and audible speech results with the exact game edition and mod build. [Native conversion status](STATUS.md)

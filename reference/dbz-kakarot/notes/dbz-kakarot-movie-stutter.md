@@ -1,5 +1,8 @@
 # Movie and cutscene audio slowing down and stuttering (2026-10-15)
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > **Status: CODED, never played by us.** Lint and the offline suite are clean (13 test files).
 > The fix merges our code audit with a player-side measurement by Matthew (below), who ran his
 > own version of three of these changes for one evening. The checklist at the end is the

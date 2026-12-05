@@ -1,5 +1,8 @@
 # dbz-kakarot-item-names
 
+> **Lua era.** Written for the UE4SS + Lua mod (until v0.1.16). The game facts here still hold; the
+> Lua mechanics, file names and tools it mentions are history (see the notes [README](README.md)).
+
 > Naming collectibles (Dragon Balls, D Medals, chests, placed items) on the radar. The chain is
 > mapped; the last hop is UNTESTED because no item actor was loaded when this was written.
 
