@@ -444,11 +444,17 @@ std::optional<bool> UnrealUi::playback_active(const ObjectRef& player)
 
 std::optional<double> UnrealUi::playback_time(const ObjectRef& player, bool movie)
 {
-    const auto call = getter(engine_, player, movie ? "GetTime" : "GetPlaybackPosition", sizeof(float));
-    alignas(16) float result{};
-    if (call && call->result.kind == "FloatProperty" &&
-        engine_.call(player, call->function, &result) && std::isfinite(result) && result >= 0.f)
-        return result;
+    const auto name = movie ? "GetTime" : "GetPlaybackPosition";
+    if (const auto call = getter(engine_, player, name, sizeof(float)); call && call->result.kind == "FloatProperty") {
+        alignas(16) float result{};
+        if (engine_.call(player, call->function, &result) && std::isfinite(result) && result >= 0.f) return result;
+    } else if (const auto wide = getter(engine_, player, name, sizeof(std::int64_t));
+               wide && wide->result.kind == "StructProperty" &&
+               engine_.path_of(engine_.capture(engine_.property_type(wide->result))) == "/Script/CoreUObject.Timespan") {
+        // The HD Mana plugin reports the movie clock as an FTimespan: 100 ns ticks.
+        alignas(16) std::int64_t ticks{};
+        if (engine_.call(player, wide->function, &ticks) && ticks >= 0) return static_cast<double>(ticks) / 1.0e7;
+    }
     if (movie || !hd()) return {};
 
     struct QualifiedTime {
@@ -553,10 +559,23 @@ ObjectRef UnrealUi::parent(const ObjectRef& widget)
     return engine_.capture(result);
 }
 
+ObjectRef UnrealUi::visual_parent(const ObjectRef& widget)
+{
+    if (auto up = parent(widget); up || !hd()) return up;
+    // HD: the root of a nested widget's tree has no panel parent, so continue from the user widget
+    // that owns that tree (root -> WidgetTree -> UserWidget). Without this a walk never sees the
+    // window around a text, and a closed HD window reads as on screen.
+    const auto header = engine_.inspect(widget);
+    const auto tree = header ? engine_.capture(header->outer) : ObjectRef{};
+    if (!tree || kind(tree) != "WidgetTree") return {};
+    const auto tree_header = engine_.inspect(tree);
+    return tree_header ? engine_.capture(tree_header->outer) : ObjectRef{};
+}
+
 bool UnrealUi::visible_chain(const ObjectRef& widget)
 {
     auto current = widget;
-    std::array<std::uint64_t, 24> trail{};
+    std::array<std::uint64_t, 48> trail{};
     std::size_t length{};
     bool visible = false;
     bool decided = false;
@@ -571,7 +590,18 @@ bool UnrealUi::visible_chain(const ObjectRef& widget)
             decided = true;
             break;
         }
-        current = parent(current);
+        const auto up = visual_parent(current);
+        if (!up && hd()) {
+            const auto header = engine_.inspect(current);
+            if (in_viewport(current) == false && header &&
+                kind(engine_.capture(header->outer)).find("GameInstance") != std::string::npos) {
+                // The game's pooled windows belong to the GameInstance; one that is out of the
+                // viewport is parked, not shown (census 2026-12-05: closed Yes/No rows, "viewport no").
+                decided = true;
+                break;
+            }
+        }
+        current = up;
         if (!current) {
             visible = true;
             decided = true;

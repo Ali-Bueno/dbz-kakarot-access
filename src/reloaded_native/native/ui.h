@@ -100,10 +100,11 @@ public:
                     std::span<std::byte> output) const override;
 
     void begin_poll();
+    ObjectRef parent(const ObjectRef& widget);
+    ObjectRef visual_parent(const ObjectRef& widget);
 
 private:
     std::optional<Field> property(const ObjectRef& owner, std::string_view name);
-    ObjectRef parent(const ObjectRef& widget);
     bool visible_chain(const ObjectRef& widget);
     const std::vector<ObjectRef>& roots(UiRoot id);
     Unreal421& engine_;

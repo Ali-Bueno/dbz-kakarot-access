@@ -1158,11 +1158,27 @@ Focus Dialogue::read(const ReadContext& context)
         return {};
     }
     auto& ui = context.ui;
+    const bool displaced = last_read_ != Clock::time_point{} &&
+                           context.now - last_read_ > std::chrono::milliseconds(300);
+    last_read_ = context.now;
+    if (displaced && !line_text_.empty()) {
+        resumed_at_ = context.now;
+        resumed_text_ = line_text_;
+    }
     auto line = read_surface(context);
     hold_.observe(line.surface, context.gameplay, context.now);
     if (!line.owner) {
         clear_line();
+        resumed_at_.reset();
         return {};
+    }
+    if (resumed_at_) {
+        const bool fresh = context.now - *resumed_at_ < std::chrono::seconds(1);
+        if (line.text == resumed_text_ || (fresh && line.surface == DialogueSurface::Subtitles)) {
+            resumed_text_ = line.text;
+            return {};
+        }
+        resumed_at_.reset();
     }
 
     const bool surface_changed = line.surface != line_surface_;

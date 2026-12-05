@@ -153,6 +153,12 @@ private:
     ObjectRef line_owner_;
     DialogueSurface line_surface_{};
     std::string line_text_;
+    // A window over the dialogue (the skip-cinematic question, a pause) stops this reader being
+    // polled; when it is polled again the line on screen was already heard, or is the one a skip
+    // jumped to. resumed_text_ is held silent until the text changes.
+    Clock::time_point last_read_{};
+    std::optional<Clock::time_point> resumed_at_;
+    std::string resumed_text_;
     std::optional<Decision> decision_;
     std::uint64_t occurrence_{};
     // A voiced line consumed the automatic read. The next line read aloud must

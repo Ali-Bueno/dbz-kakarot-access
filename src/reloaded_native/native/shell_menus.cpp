@@ -54,15 +54,21 @@ Focus ShellMenus::memory(const ReadContext& context)
     return Focus{host, ui.first_text(host, {"Txt_Title"}), page};
 }
 
-Focus ShellMenus::pause(const ReadContext& context)
+Focus ShellMenus::pause(const ReadContext& context, bool behind)
 {
     auto& ui = context.ui;
     const auto host = ui.first_on_screen("Xcmn_Pause_C");
-    if (!host || ui.visibility(host) != 0) return {};
+    const auto visibility = host ? ui.visibility(host) : std::nullopt;
+    // HD leaves the pause SelfHitTestInvisible (4) after a submenu closes, and while one is open.
+    // The early entry takes only Visible; the late one (registered after every submenu reader)
+    // takes 4 too, so it speaks only when no submenu above it has anything to say.
+    if (!host || !(visibility == std::uint8_t{0} || (behind && ui.hd() && visibility == std::uint8_t{4}))) return {};
     const auto heading = context.language.text("paused");
     const auto rows = ui.children(host, "ListBarArray");
-    if (!ui.hd()) {
-        const auto cursor = ui.raw<std::int32_t>(host, 0x43c);
+    // Cursor index: 0x43c on Original, +0x38 on HD like every other widget field. HD keeps every
+    // row's cursor marker drawn, so without the index the marker fallback below reads all rows.
+    {
+        const auto cursor = ui.raw<std::int32_t>(host, ui.hd() ? 0x474 : 0x43c);
         if (cursor && *cursor >= 0 && *cursor < 5) {
             auto row = static_cast<std::size_t>(*cursor) < rows.size() ? rows[*cursor] : ObjectRef{};
             if (!row) row = ui.child(host, "List_Bar0" + std::to_string(*cursor));

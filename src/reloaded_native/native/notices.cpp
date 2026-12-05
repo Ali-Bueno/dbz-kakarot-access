@@ -213,11 +213,15 @@ Focus Notices::read(const ReadContext& context, Notice notice)
     auto retain = 100ms;
     unsigned samples = 1;
     bool requeue = true;
+    // How long a line must stay on screen without a break before it is spoken.
+    Clock::duration settle{};
     switch (notice) {
     case Notice::Reward: candidate = reward(ui); retain = 300ms; break;
     case Notice::Telop: candidate = telop(ui); break;
     case Notice::QuestCard: candidate = quest_card(ui); break;
-    case Notice::Intro: candidate = introduction(ui); retain = 30s; samples = 2; requeue = false; break;
+    // A character card stays up for seconds; skipping a cinematic fires its card for an instant
+    // (HD, 2026-12-05: "Píkoro, el rival de Goku" spoken right after a skip). Wait it out.
+    case Notice::Intro: candidate = introduction(ui); retain = 30s; samples = 2; requeue = false; settle = 700ms; break;
     case Notice::Assault: candidate = assault(context); retain = 3s; break;
     case Notice::BattleResult: candidate = battle_result(ui); retain = 500ms; break;
     case Notice::Toast: candidate = toasts(ui); retain = 1500ms; break;
@@ -236,9 +240,10 @@ Focus Notices::read(const ReadContext& context, Notice notice)
     std::erase_if(candidate.announcements, [&](const auto& line) {
         auto [it, inserted] = state.lines.try_emplace(line, Seen{now, now});
         auto& seen = it->second;
+        if (now - seen.last > 300ms) seen.first = now;  // a break restarts the settle wait
         seen.last = now;
         if (seen.samples < samples) ++seen.samples;
-        return seen.spoken || seen.samples < samples;
+        return seen.spoken || seen.samples < samples || now - seen.first < settle;
     });
     if (candidate.announcements.empty()) return {};
     candidate.interrupt = false;

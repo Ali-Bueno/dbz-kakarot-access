@@ -107,6 +107,7 @@ void Runtime::register_readers()
     dispatcher_.add("saveload", [this](const auto& c) { return entry_.save_load(c); });
     dispatcher_.add("tutorials", [this](const auto& c) { return options_.tutorials(c); });
     dispatcher_.add("community", [this](const auto& c) { return community_.read(c); });
+    dispatcher_.add("pause", [this](const auto& c) { return shell_.pause(c, true); });
     dispatcher_.add("field", [this](const auto&) { return field_.focus(); });
     register_notice("battleresult", Notice::BattleResult);
     register_notice("toasts", Notice::Toast);

@@ -8,7 +8,8 @@ namespace kakarot::native {
 
 class ShellMenus {
 public:
-    Focus pause(const ReadContext& context);
+    // behind: the low-priority HD entry that also accepts a pause left SelfHitTestInvisible.
+    Focus pause(const ReadContext& context, bool behind = false);
     Focus memory(const ReadContext& context);
     Focus loading(const ReadContext& context);
     Focus dlc(const ReadContext& context);

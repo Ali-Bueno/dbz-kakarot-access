@@ -279,10 +279,12 @@ Focus OptionsMenus::tutorials(const ReadContext& context)
     Focus focus{host};
     const auto list = ui.child(host, "UIXlistTutorial");
     const auto row = chosen_row(ui, ui.children(list, "ListPlateCtn"));
-    if (!row) return focus;
+    // Claim only on readable text: HD leaves the closed list's window in the viewport, and an
+    // empty claim here silenced the pause menu underneath (2026-12-05).
+    if (!row) return {};
 
     focus.item = line(ui, row, {"Txt_List", "ListText"});
-    if (focus.item.empty()) return Focus{host};
+    if (focus.item.empty()) return {};
     const auto category = line(ui, host, {"TextBox_Category"});
     focus.screen = phrase({context.language.start_list(12), category});
     focus.selection_key = std::to_string(row.generation);
@@ -311,9 +313,14 @@ Focus OptionsMenus::tips(const ReadContext& context)
         const auto native_windows = ui.children(host, "UITipsWin_List");
         if (native_windows.size() == 2) std::copy(native_windows.begin(), native_windows.end(), windows.begin());
     }
-    const auto front = ui.hd() ? std::nullopt : ui.raw<std::int32_t>(host, 0x420);
+    // Front window index: UAT_UITips @0x420 on Original, +0x38 on HD like every other widget field.
+    // HD keeps the previous page's window drawn AND titled after a page turn, so this index is the
+    // only way to tell the pages apart there; trust it only when it names a drawn, titled window.
+    const auto front = ui.raw<std::int32_t>(host, ui.hd() ? 0x458 : 0x420);
     ObjectRef window;
-    if (front && *front >= 0 && *front < 2) {
+    if (front && *front >= 0 && *front < 2 &&
+        (!ui.hd() || (ui.rendered(windows[static_cast<unsigned>(*front)]) &&
+                      !line(ui, windows[static_cast<unsigned>(*front)], {"TextBox_Title", "Txt_Title"}).empty()))) {
         window = windows[static_cast<unsigned>(*front)];
     } else {
         // HD keeps the back window drawn too, empty: only a titled one counts.
