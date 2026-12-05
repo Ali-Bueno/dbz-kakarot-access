@@ -339,6 +339,37 @@ void area_map_dragon_balls_remain_trackable_outside_the_minimap_circle(bool hd)
           "native release advances guidance to the next ball even outside the minimap circle");
 }
 
+void a_picked_side_quest_follows_its_next_phase()
+{
+    // HD play session 2026-12-05: a side quest locked from the picker went silent after its
+    // step was done, because the next phase's marker is a different actor.
+    Fixture ui;
+    const auto map = ui.setup_field();
+    const auto step = ui.add_marker(map, 26, {1500, 1000, 0});
+    ui.add_marker(map, 24, {9000, 1000, 0});
+    WorldNavigation nav(ui);
+    WorldNavigationObservation world{.gameplay = true};
+    nav.observe(ui, world);
+    warm_picker(nav, ui, world);
+    RadarPickerInput input{.now = world.now, .keyboard = RadarCommand::Toggle, .can_block_keyboard = true};
+    auto menu = nav.picker(ui, input);
+    check(menu.focus && menu.focus->label_key == "nav_sub", "the nearest quest row is the side quest");
+    input.keyboard = RadarCommand::Select;
+    nav.picker(ui, input);
+    check(nav.tracking() && nav.tracking()->identity == ui.node(step).children.at("TargetActor").generation,
+          "selecting the side quest locks onto its current step");
+    ui.node(step).raw[0x88] = 0;
+    const auto next = ui.add_marker(map, 26, {2500, 1000, 0});
+    const auto next_actor = ui.node(next).children.at("TargetActor").generation;
+    world.now = input.now;
+    for (unsigned i = 0; i < 40 && (!nav.tracking() || nav.tracking()->identity != next_actor); ++i) {
+        world.now += 100ms;
+        nav.observe(ui, world);
+    }
+    check(nav.tracking() && nav.tracking()->identity == next_actor,
+          "the lock follows the side quest to its next phase instead of the main quest");
+}
+
 void checked_navigation_is_default_and_holds_unverified_cues()
 {
     class UnavailableTerrain final : public TerrainSource {
@@ -354,8 +385,11 @@ void checked_navigation_is_default_and_holds_unverified_cues()
     auto response = nav.observe(ui, world);
     check(response.terrain && response.terrain->status == TerrainStatus::Fallback && response.announce_terrain,
           "the default guidance attempts a checked route and reports an unavailable result");
-    check(response.field.position && !response.field.cue && !notice(response, FieldNotice::AtMarker),
-          "an unverified approach does not offer a turn or arrival across geometry");
+    // A failed check no longer silences the beacon (it left the player stranded, 2026-12-05):
+    // it points straight at the target, but still never claims arrival across geometry.
+    check(response.field.position && response.field.cue && response.field.cue->sound == GuidanceSound::Beacon &&
+              !notice(response, FieldNotice::AtMarker) && !notice(response, FieldNotice::Arrived),
+          "an unverified approach keeps the beacon but offers no arrival across geometry");
     check(!nav.toggle_route(), "the existing toggle lets the player select a direct bearing");
     world.now += 100ms;
     response = nav.observe(ui, world);
@@ -989,6 +1023,7 @@ int main()
         picker_admits_only_live_visible_owned_markers(true);
         area_map_dragon_balls_remain_trackable_outside_the_minimap_circle(false);
         area_map_dragon_balls_remain_trackable_outside_the_minimap_circle(true);
+        a_picked_side_quest_follows_its_next_phase();
         checked_navigation_is_default_and_holds_unverified_cues();
     quest_npc_requires_its_own_visible_action();
         fishing_markers_use_the_linked_start_point();

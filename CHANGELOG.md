@@ -2,7 +2,77 @@
 
 ---
 
+## 0.2.1 - 2026-12-05
+
+**Fixes from the first playthrough of the opening on both editions.** The menu, fishing and Soul
+Emblem fixes were checked in the game. The radar changes, full-course meals and the HD "Quit game"
+row are new and not played yet.
+
+- **Original game**: the fixes made for HD in the opening now also apply to the original game, which
+  had the same problems: the "Skip the cutscene?" question is read, "Normal" is no longer announced
+  from the closed difficulty list, the pause menu is read again after coming back from Controls or the
+  tutorial list, the battle objectives are read, and no stray battle result is read after loading.
+- **Radar keeps guiding when a route can't be checked.** With checked guidance on, a route the mod
+  could not verify used to stop the beacon entirely, and you were left with no way on. Now it says so
+  once and the beacon points straight at the target. It still never tells you that you arrived
+  through a wall.
+- **Side quests**: a quest picked in the radar menu is followed into its next phase. Before, the
+  radar stayed on the finished step and went quiet.
+- **Fishing** reads the controller buttons when you play with a controller (it read keyboard keys on HD).
+- **Radar menu**:
+  - Fruit trees (apples and the like) are listed under *Collectibles* as gathering points.
+  - Companions (Gohan following you) have their own *Companions* group, with their names.
+  - On HD, characters you can talk to (Gohan and Chi-Chi at Goku's house, for example) are listed
+    under *Characters*. HD hides the ids the radar used to find them.
+- **Soul Emblems received** after fishing and similar events now say which emblems you got, not only
+  "You received the following Soul Emblems".
+- **Full-course meals** you have not learned yet read "recipe not learned yet" instead of the game's
+  "¿?, ---, ---/---" placeholders.
+- **HD title menu**: "Quit game" is read (HD adds a Shop row above it).
+- **HD**: audio descriptions play, the second tutorial page is read, the pause cursor is read, the
+  last subtitle is not repeated after skipping a cutscene, and a character card flashed by a skip is
+  not announced.
+
+---
+
 ## 0.2.0 - 2026-12-05
+
+### Why the mod left UE4SS
+
+Up to v0.1.16 the mod was about 40,000 lines of Lua running inside UE4SS, a general-purpose
+scripting tool for Unreal games. It got the mod a long way, but in the end it was holding it back:
+
+- **Crashes we could not prevent.** UE4SS's Lua checks whether a game object is still alive by
+  reading it, so an object the game had just freed could crash the whole game, and no error handling
+  in Lua could stop it. A lot of work went into guards around this, and the game could still crash
+  minutes after the real cause, with nothing in the log.
+- **Slow and stuttering menus.** Lua had no cheap way to know which screen was open, so the mod
+  searched the game's objects over and over. Each search costs a visible slice of a frame; that is
+  where the occasional stutter and the half-second delay on entering a menu came from.
+- **Scripts on the wrong thread.** The game builds menus on a loading thread, and any Lua that ran
+  there could corrupt the scripting engine. Large parts of the design existed only to avoid that.
+- **Fragile installs.** UE4SS lives inside the game's binaries folder, needs its own files and
+  settings, and a game update could break it.
+
+### What the native version gives
+
+The mod is now native C++ loaded by Reloaded II, based on the native port by buu420.
+
+- **Stability**: every read of game memory is guarded, so an object the game has freed is a failed
+  read, not a crash. If one screen's reader fails, only that screen is affected: it says so once, is
+  retried, and the rest of the mod keeps working.
+- **Speed**: the mod runs on the game's own frame and keeps an index of the game's screens, so it
+  knows what is open without searching the whole game again and again, the search that caused the
+  stutter.
+- **Both editions**: one package plays the original game and the HD edition, with the same Steam
+  launch option.
+- **Easy install and updates**: one installer removes the old UE4SS version, installs the mod and
+  sets up Steam; after that the mod offers each new version before the game starts. The game's own
+  folders are left untouched.
+- **Easier to keep improving**: Ctrl+F7 saves a screen census and the log says which reader owns each
+  screen, so a report from a player usually points at the exact fix.
+
+### Changes
 
 - **Installer**: installs the mod in a `KakarotAccess` folder inside the game folder and removes the old UE4SS version (UE4SS and its `Mods` folder). With your agreement it closes Steam, sets the launch option `"<game>\KakarotAccess\KakarotAccess-Launcher.exe" --steam %command%` and opens Steam again. Uninstalling clears the option.
 - **Updates**: before starting the game the launcher checks for a newer release and asks. If you agree, the installer updates the mod (keeping `UserData`) and starts the game again from Steam.

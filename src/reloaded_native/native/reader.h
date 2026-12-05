@@ -32,6 +32,8 @@ struct ReadContext {
     bool gameplay{};
     bool transition{};
     bool user_input{};
+    // The player is on a controller: one is connected and sent input in the last two minutes.
+    bool pad{};
 };
 
 }

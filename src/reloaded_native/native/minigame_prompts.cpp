@@ -59,8 +59,16 @@ Glyph live_button(const ReadContext& context, OptionsMenus& options, const Objec
     auto& ui = context.ui;
     if (!ui.rendered(glyph)) return {};
     const auto current = ui.integers(glyph, "CurrentKeyIds");
-    for (const auto id : current) {
-        if (auto key = keyboard_glyph(context.language, id); !key.empty()) return {std::move(key), true};
+    // A controller player hears controller buttons: HD's key ids for pad glyphs fall inside the
+    // Original keyboard range, so fishing read keyboard keys to a pad player (2026-12-05).
+    const auto keyboard = [&]() -> Glyph {
+        for (const auto id : current) {
+            if (auto key = keyboard_glyph(context.language, id); !key.empty()) return {std::move(key), true};
+        }
+        return {};
+    };
+    if (!context.pad) {
+        if (auto key = keyboard(); !key.token.empty()) return key;
     }
     for (const auto& slot : ui.names(glyph, "CurrentDynamicAssignInputControllerId")) {
         if (auto token = options.controller_token(context, slot); !token.empty())
@@ -77,7 +85,7 @@ Glyph live_button(const ReadContext& context, OptionsMenus& options, const Objec
     for (const auto id : ui.integers(glyph, "KeyIdsForPad")) {
         if (const auto token = pad_token(id); !token.empty()) return {std::string(token), false};
     }
-    return {};
+    return context.pad ? keyboard() : Glyph{};
 }
 
 std::string spoken_button(const Language& language, const Glyph& glyph, bool compact)

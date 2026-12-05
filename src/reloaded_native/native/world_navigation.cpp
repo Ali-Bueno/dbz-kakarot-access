@@ -808,6 +808,11 @@ struct WorldNavigation::Impl {
     std::optional<QuestKind> quest_focus;
     std::optional<GuidanceTime> side_missing_since;
     bool side_missing_announced{};
+    // A quest row locked from the picker follows that quest into its next phase: the phase's
+    // marker is a new actor, so the lock remembers the quest's kind and its event level.
+    std::optional<QuestKind> manual_quest;
+    std::string manual_quest_level;
+    std::optional<GuidanceTime> manual_lost_at;
     std::optional<GuidanceTime> preempt_until;
     std::size_t companion_index{};
     std::optional<GuidanceTime> focus_ping, nearest_ping;
@@ -913,6 +918,40 @@ struct WorldNavigation::Impl {
         auto id = ui.property_text(manager, "NavigatedSubQuestId");
         if (id.empty()) return std::nullopt;
         return id == "None" ? std::optional(std::string{}) : std::optional(std::move(id));
+    }
+
+    static std::string event_level(Ui& ui, const ObjectRef& actor)
+    {
+        auto path = ui.path(actor);
+        const auto end = path.find(":PersistentLevel");
+        return end == std::string::npos ? std::string{} : path.substr(0, end);
+    }
+
+    void lock_quest(Ui& ui)
+    {
+        manual_lost_at.reset();
+        manual_quest = manual && manual->label.category == Category::Quests ? quest_class(*manual) : std::nullopt;
+        manual_quest_level = manual_quest ? event_level(ui, manual->actor) : std::string{};
+        if (manual_quest) quest_focus = manual_quest;
+    }
+
+    // The next phase of the locked quest: same kind, preferring the same event level, then the
+    // objective the game itself marks, then the nearest.
+    std::optional<VisibleMarker> quest_successor(Ui& ui)
+    {
+        const VisibleMarker* best{};
+        int best_rank = -1;
+        for (const auto& marker : markers) {
+            if (marker.label.category != Category::Quests || quest_class(marker) != manual_quest) continue;
+            if (manual && marker.actor == manual->actor) continue;
+            const int rank = (!manual_quest_level.empty() && event_level(ui, marker.actor) == manual_quest_level ? 2 : 0) +
+                (marker.marked_side ? 1 : 0);
+            if (rank > best_rank || (rank == best_rank && marker.distance < best->distance)) {
+                best = &marker;
+                best_rank = rank;
+            }
+        }
+        return best ? revalidate(ui, *best) : std::nullopt;
     }
 
     std::optional<VisibleMarker> marked_side_quest(Ui& ui)
@@ -1095,7 +1134,14 @@ struct WorldNavigation::Impl {
                                        ground_approach, interaction.selection ? target->actor : ObjectRef{},
                                        interaction.stand});
         if (result.status == TerrainStatus::Route) guidance.waypoint = result.waypoint;
-        guidance.pause_steering = !guidance.waypoint;
+        // Hold the beacon only while a route is genuinely being worked out, and not for long. A
+        // failed check (Fallback) used to silence it outright, so the player lost the target
+        // with no way on (HD play session 2026-12-05): with no checked leg, aim at the target.
+        const bool planning_long = result.status == TerrainStatus::Planning && route_waiting_since &&
+            guidance.now - *route_waiting_since >= 1500ms;
+        guidance.pause_steering = !guidance.waypoint &&
+            (result.status == TerrainStatus::Advance ||
+             (result.status == TerrainStatus::Planning && !planning_long));
         guidance.flight_waypoint = guidance.waypoint && result.movement == TerrainMovement::Flying;
         guidance.allow_proximity_arrival = result.goal_leg_clear;
         if (result.at_interaction_stop) {
@@ -1525,6 +1571,22 @@ struct WorldNavigation::Impl {
         open_requested.reset();
         selection = 0;
         menu = catalog;
+        // Companions (Gohan following you) are party characters, not quest NPCs: list them in their
+        // own group as the Lua picker did; revalidate() already tracks a Companions row.
+        if (player) {
+            const auto characters = ui.instances("AT_Character");
+            for (const auto& actor : std::span(characters).first(std::min<std::size_t>(characters.size(), 256))) {
+                if (auto mate = companion(ui, actor)) {
+                    mate->display_name = poi.character_name(ui, actor);
+                    mate->label.key = "cat_companion";  // "nav_companion" carries Shift+F5's "%d of %d"
+                    menu.push_back(std::move(*mate));
+                }
+            }
+            std::stable_sort(menu.begin(), menu.end(), [](const auto& a, const auto& b) {
+                if (a.label.category != b.label.category) return a.label.category < b.label.category;
+                return a.distance < b.distance;
+            });
+        }
         opened = true;
         opened_by_pad = std::exchange(request_pad, false);
         moved_in_menu = false;
@@ -1846,7 +1908,7 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
     if (state.enabled && !preempt) state.check_sweep_wait(ui);
     const bool radar_view = state.exploring || state.opened || state.open_requested || state.first_tap;
     if ((state.enabled && input.autotrack && !state.suppress_auto) || radar_view ||
-        (state.enabled && state.sweep_next && !state.sweep_paused))
+        (state.enabled && state.sweep_next && !state.sweep_paused) || (state.enabled && state.manual_lost_at))
         state.refresh_markers(ui, input.now);
     const auto points = state.enabled || radar_view ? state.update_catalog(ui, input.now) : std::span<const WorldPoi>{};
     if (state.opened) state.update_focus(ui);
@@ -1859,6 +1921,30 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
     if (state.enabled && state.manual) {
         target = state.revalidate(ui, *state.manual);
         if (target) state.manual_present = true;
+        const bool quest_lock = state.manual_quest && state.manual->label.category == Category::Quests;
+        if (target || !quest_lock || state.opened) {
+            state.manual_lost_at.reset();
+        } else if (!state.manual_lost_at) {
+            state.manual_lost_at = input.now;
+            state.refresh.reset();
+        } else if (input.now - *state.manual_lost_at >= 1500ms) {
+            // The locked phase marker is gone: the quest moved on. Follow it, or hand back to
+            // auto-tracking, instead of holding a dead lock that silences the radar.
+            if (auto next = state.quest_successor(ui)) {
+                state.manual = std::move(next);
+                state.manual_present = true;
+                state.manual_quest_level = state.event_level(ui, state.manual->actor);
+                state.manual_lost_at.reset();
+                state.field.reset();
+                target = state.manual;
+            } else if (input.now - *state.manual_lost_at >= 6s) {
+                state.manual.reset();
+                state.manual_present = false;
+                state.manual_quest.reset();
+                state.manual_lost_at.reset();
+                state.suppress_auto = false;
+            }
+        }
         if (!target && !preempt && !state.opened && chainable(state.manual->label.category) &&
             state.retired(ui, *state.manual, state.manual_present)) {
             state.sweep_seen.insert(state.manual->actor.generation);
@@ -1962,7 +2048,10 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
         target->label.key == "nav_main";
     if (resume_hunt) state.reached_hunt_marker = target->actor.generation;
     state.approach_facing(ui, combat && !arrived ? &*target : nullptr, input.now, out);
-    if (state.manual && arrived) {
+    if (state.manual && arrived && !resume_hunt && state.manual_quest && state.manual->label.category == Category::Quests) {
+        // Reaching a quest step is not the end of the quest: keep the lock so that the next
+        // phase is followed when this marker goes away.
+    } else if (state.manual && arrived) {
         if (target && chainable(target->label.category)) {
             state.sweep_seen.insert(target->actor.generation);
             state.sweep_wait = std::move(target);
@@ -2053,6 +2142,7 @@ RadarPickerResponse WorldNavigation::picker(Ui& ui, const RadarPickerInput& inpu
         } else {
             state.clear_sweep();
             state.manual = state.prior_manual ? state.revalidate(ui, *state.prior_manual) : std::nullopt;
+            state.lock_quest(ui);
         }
         state.prior_manual.reset();
         state.preempt_until.reset();
@@ -2070,6 +2160,7 @@ RadarPickerResponse WorldNavigation::picker(Ui& ui, const RadarPickerInput& inpu
             if (auto selected = state.revalidate(ui, state.menu[state.selection])) {
                 state.manual = std::move(selected);
                 state.manual_present = true;
+                state.lock_quest(ui);
                 state.clear_sweep();
                 state.enabled = true;
                 state.suppress_auto = false;

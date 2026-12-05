@@ -124,6 +124,8 @@ private:
     // Field action prompt ("Talk", "Examine"): last spoken text and when it went away.
     std::string action_spoken_;
     std::optional<Clock::time_point> action_gone_;
+    std::uint32_t pad_packet_{};
+    std::optional<Clock::time_point> pad_used_;
     unsigned pending_keys_{};
     Clock::time_point next_input_{};
     Clock::time_point next_poll_{};

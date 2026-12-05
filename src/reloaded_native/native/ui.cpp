@@ -561,8 +561,8 @@ ObjectRef UnrealUi::parent(const ObjectRef& widget)
 
 ObjectRef UnrealUi::visual_parent(const ObjectRef& widget)
 {
-    if (auto up = parent(widget); up || !hd()) return up;
-    // HD: the root of a nested widget's tree has no panel parent, so continue from the user widget
+    if (auto up = parent(widget); up) return up;
+    // Both editions (the Original shares the HD symptoms, play session 2026-12-05): the root of a nested widget's tree has no panel parent, so continue from the user widget
     // that owns that tree (root -> WidgetTree -> UserWidget). Without this a walk never sees the
     // window around a text, and a closed HD window reads as on screen.
     const auto header = engine_.inspect(widget);
@@ -591,7 +591,7 @@ bool UnrealUi::visible_chain(const ObjectRef& widget)
             break;
         }
         const auto up = visual_parent(current);
-        if (!up && hd()) {
+        if (!up) {
             const auto header = engine_.inspect(current);
             if (in_viewport(current) == false && header &&
                 kind(engine_.capture(header->outer)).find("GameInstance") != std::string::npos) {

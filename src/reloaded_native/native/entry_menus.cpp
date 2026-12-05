@@ -16,6 +16,8 @@ constexpr auto dialog_close_grace = 700ms;
 constexpr std::string_view title_rows[] = {
     "Gametitle_List00", "Gametitle_List01", "Gametitle_List02",
     "Gametitle_List03", "Gametitle_List04", "Gametitle_List05",
+    // HD adds "Tienda", pushing "Salir del juego" to a seventh row (census 2026-12-05).
+    "Gametitle_List06",
 };
 constexpr std::string_view gameover_rows[] = {
     "List_Bar00", "List_Bar01", "List_Bar02", "List_Bar03", "List_Bar04", "List_Bar05",
@@ -652,6 +654,12 @@ Focus EntryMenus::dialog(const ReadContext& context)
     if (view.choice.present || !context.gameplay) {
         for (const auto& line : view.body) {
             if (line != view.title) append_line(focus.screen, line);
+        }
+        // "Recibiste los siguientes emblemas de alma:" opens outside free roam (after fishing), so
+        // the list it announces must be read here too, not only on the gameplay-notice path.
+        if (!view.choice.present) {
+            for (const auto& line : reward_lines(context, view.host))
+                if (line != view.title) append_line(focus.screen, line);
         }
         focus.item = view.choice.label;
         if (view.choice.selected)

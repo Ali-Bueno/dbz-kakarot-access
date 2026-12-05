@@ -747,6 +747,28 @@ Focus ShopMenus::quest_retry(const ReadContext& context)
     return focus;
 }
 
+namespace {
+
+// The game's placeholder for a recipe not learned yet: "¿?"/"???" for names, "---" for values.
+bool placeholder(std::string_view text)
+{
+    bool marks = false;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        if (c == 0xC2 && i + 1 < text.size() && static_cast<unsigned char>(text[i + 1]) == 0xBF) {
+            ++i;  // UTF-8 inverted question mark
+            marks = true;
+        } else if (c == '?' || c == '-') {
+            marks = true;
+        } else if (c != '/' && c != ' ') {
+            return false;
+        }
+    }
+    return marks;
+}
+
+}
+
 Focus ShopMenus::cooking(const ReadContext& context)
 {
     auto& ui = context.ui;
@@ -811,18 +833,24 @@ Focus ShopMenus::cooking(const ReadContext& context)
     if (!cooking_entry_.observe(body, {}, 5)) return Focus{body};
 
     focus.screen = phrase({context.language.header(13), ui.first_text(panel, {"WL_Txt_GenreTitle"})});
+    focus.selection_key = phrase({selection_key(selection), focus.item});
+    if (placeholder(focus.item)) {
+        // A banquet not learned yet: every field is a placeholder, so say what it means instead
+        // of reading "¿?, ---, ---/---" (HD play session 2026-12-05).
+        focus.item = context.language.text("cook_unknown");
+        return focus;
+    }
     if (!item.empty() && speak_text(focus.item) == speak_text(item)) focus.value = row_number(ui, selection.row);
     for (const auto member : {"Txt_Detail00_01", "Txt_Detail00_02", "Txt_Detail00_03",
          "Txt_Detail01_01", "Txt_Detail01_02", "Txt_Detail01_03", "Txt_Detail02"})
-        append(focus.detail, ui.first_text(body, {member}));
+        if (auto text = ui.first_text(body, {member}); !placeholder(text)) append(focus.detail, text);
     for (unsigned i = 0; i < 32; ++i) {
         const auto ingredient = ui.child(body, numbered("Shop_Cmn_Bar_01_", i));
         if (!ingredient) break;
-        if (ui.rendered(ingredient))
+        if (ui.rendered(ingredient) && !placeholder(row_name(ui, ingredient)))
             append(focus.detail, phrase({row_name(ui, ingredient), row_number(ui, ingredient)}));
     }
-    append(focus.detail, ui.first_text(body, {"Txt_Detail03"}));
-    focus.selection_key = phrase({selection_key(selection), focus.item});
+    if (auto text = ui.first_text(body, {"Txt_Detail03"}); !placeholder(text)) append(focus.detail, text);
     return focus;
 }
 

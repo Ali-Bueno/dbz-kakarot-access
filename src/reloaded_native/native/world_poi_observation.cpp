@@ -13,7 +13,7 @@ namespace {
 using namespace std::chrono_literals;
 
 enum Bank : std::size_t { Npcs, Doors, Portals, Navigators, Pickups, Memories, Animals, Enemies, Drones,
-                          FieldPoints, WindRoads, ActionPoints, QuestTeachers, TownTeachers };
+                          FieldPoints, WindRoads, ActionPoints, QuestTeachers, TownTeachers, FruitTrees };
 
 struct ActorClass {
     std::string_view index;
@@ -35,6 +35,9 @@ constexpr std::array classes{
     ActorClass{"FieldActionPointActor", "/Script/AT.FieldActionPointActor"},
     ActorClass{"QuestCharacter", "/Script/AT.QuestCharacter"},
     ActorClass{"AT_MobBase", "/Script/AT.AT_MobBase"},
+    // Fruit trees (apples and the like): shaking one drops the fruit as pickups. Not an
+    // AccessPointItemBase, so the pickup bank never saw them (HD census 2026-12-05: 23 in Area03).
+    ActorClass{"SpawnerFruitVolume", "/Script/AT.SpawnerFruitVolume"},
 };
 
 constexpr std::string_view actor_type = "/Script/Engine.Actor";
@@ -114,6 +117,9 @@ ObjectRef talk_component(WorldNavigationSource& source, Ui& ui, const ObjectRef&
         const auto owner = ui.child(talk, "OwnerNpc");
         if (owner && owner != actor) continue;
         if (name_key(ui.property_text(talk, "m_talkParamId"))) return talk;
+        // HD reads these id fields back empty (census 2026-12-05: Gohan and Npc026 in Goku's house
+        // have a live talk component but no readable id). Unknown is not "no": keep the component.
+        if (ui.hd() && ui.property_text(talk, "m_talkParamId").empty()) return talk;
     }
     return {};
 }
@@ -279,6 +285,8 @@ std::optional<Evidence> proof(WorldNavigationSource& source, Ui& ui, const Objec
             return {};
         return Evidence{WorldPoiKind::Exit, "radar_cat_exit", {}};
     }
+    // A volume actor is hidden by design; the tree it spawns fruit from is what the player sees.
+    if (bank == FruitTrees) return Evidence{WorldPoiKind::Pickup, "cat_collect", {}};
     if (ui.integer(actor, "bHidden") != 0) return {};
 
     switch (bank) {
@@ -336,7 +344,7 @@ bool relevant(WorldPoiKind kind, std::size_t bank)
     case WorldPoiKind::Exit: return bank == Doors;
     case WorldPoiKind::Site: return bank == Portals || bank == Navigators || bank == FieldPoints ||
                                     bank == WindRoads || bank == ActionPoints;
-    case WorldPoiKind::Pickup: return bank == Pickups || bank == Memories;
+    case WorldPoiKind::Pickup: return bank == Pickups || bank == Memories || bank == FruitTrees;
     case WorldPoiKind::Medal:
     case WorldPoiKind::Mining: return bank == Pickups;
     case WorldPoiKind::Hunt: return bank == Animals || bank == FieldPoints;
@@ -428,6 +436,16 @@ std::string WorldPoiObservation::resolve(std::string_view id)
     return text;
 }
 
+std::string WorldPoiObservation::character_name(Ui& ui, const ObjectRef& actor)
+{
+    auto label = resolve(ui.property_text(actor, "speakerID"));
+    if (label.empty()) label = resolve(ui.property_text(actor, "CharacterName"));
+    const auto id = enemy_id(ui.kind(actor));
+    if (label.empty()) label = resolve(id);
+    if (label.empty() && id.size() > 6) label = verified_name(id.substr(0, 6));
+    return label;
+}
+
 std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source, Ui& ui, ObjectRef indexed,
                                                 std::size_t bank, WorldPoint player, bool catalog)
 {
@@ -451,8 +469,16 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
             poi.label = resolve(id);
             if (poi.label.empty()) poi.label = verified_name(id);
         }
+        if (poi.label.empty() && ui.hd()) {
+            // HD: the id fields read back empty, but a placed NPC's object name is its id (Cpl002).
+            const auto id = ui.name(actor);
+            poi.label = resolve(id);
+            if (poi.label.empty()) poi.label = resolve(id + "A");
+            if (poi.label.empty() && id.size() >= 6) poi.label = verified_name(id.substr(0, 6));
+        }
         if (state->recipe) poi.label = phrase({poi.label, recipe});
-        else if (poi.label.empty()) return {};
+        // Original drops a nameless NPC; on HD it is listed by category ("character"), as Lua did.
+        else if (poi.label.empty() && !ui.hd()) return {};
     } else if (bank == Enemies) {
         poi.label = resolve(ui.property_text(actor, "speakerID"));
         if (poi.label.empty()) poi.label = resolve(ui.property_text(actor, "CharacterName"));

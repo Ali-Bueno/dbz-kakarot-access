@@ -59,10 +59,11 @@ Focus ShellMenus::pause(const ReadContext& context, bool behind)
     auto& ui = context.ui;
     const auto host = ui.first_on_screen("Xcmn_Pause_C");
     const auto visibility = host ? ui.visibility(host) : std::nullopt;
-    // HD leaves the pause SelfHitTestInvisible (4) after a submenu closes, and while one is open.
+    // The pause is left SelfHitTestInvisible (4) after a submenu closes, and while one is open
+    // (seen on HD first; the Original showed the same silence on 2026-12-05).
     // The early entry takes only Visible; the late one (registered after every submenu reader)
     // takes 4 too, so it speaks only when no submenu above it has anything to say.
-    if (!host || !(visibility == std::uint8_t{0} || (behind && ui.hd() && visibility == std::uint8_t{4}))) return {};
+    if (!host || !(visibility == std::uint8_t{0} || (behind && visibility == std::uint8_t{4}))) return {};
     const auto heading = context.language.text("paused");
     const auto rows = ui.children(host, "ListBarArray");
     // Cursor index: 0x43c on Original, +0x38 on HD like every other widget field. HD keeps every

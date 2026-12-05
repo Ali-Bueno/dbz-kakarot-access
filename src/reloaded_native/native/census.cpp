@@ -83,6 +83,51 @@ std::string screen_census(Unreal421& engine, UnrealUi& ui, std::string_view adap
     const auto seconds = [](std::optional<double> value) {
         return value ? std::to_string(*value) : std::string("?");
     };
+    // Radar sources, with every field the picker filters on (HD radar gaps, 2026-12-05).
+    const auto number = [&](const ObjectRef& owner, std::string_view name) {
+        const auto value = owner ? ui.integer(owner, name) : std::nullopt;
+        return value ? std::to_string(*value) : std::string("?");
+    };
+    const auto byte_at = [&](const ObjectRef& owner, std::uint32_t offset) {
+        const auto value = owner ? ui.raw<std::uint8_t>(owner, offset) : std::nullopt;
+        return value ? std::to_string(*value) : std::string("?");
+    };
+    out << "\n# radar: QuestCharacter (hidden, hiddenType, mesh visible/hiddenInGame, talk comp, talkParam, speakerID, UniqueId)\n";
+    unsigned rows{};
+    for (const auto& actor : engine.instances("QuestCharacter")) {
+        if (engine.world_for(actor) != engine.current_world() || ++rows > 60) continue;
+        const auto mesh = ui.child(actor, "Mesh");
+        auto talk = ui.child(actor, "NpcTalkComponent");
+        if (!talk) talk = ui.child(actor, "NPCTALK");
+        out << ui.name(actor) << " (" << ui.kind(actor) << ") | hidden " << number(actor, "bHidden") << " | type "
+            << number(actor, "CurrentHiddenType") << " | mesh " << number(mesh, "bVisible") << '/'
+            << number(mesh, "bHiddenInGame") << " | talk " << (talk ? ui.kind(talk) : std::string("none"))
+            << " | param " << number(talk, "m_talkParamId") << " | speaker " << ui.property_text(actor, "speakerID")
+            << " | unique " << ui.property_text(actor, "UniqueId") << '\n';
+    }
+    out << "# radar: AccessPointItemBase (hidden, InteractState, TreasureState)\n";
+    rows = 0;
+    for (const auto& actor : engine.instances("AccessPointItemBase")) {
+        if (engine.world_for(actor) != engine.current_world() || ++rows > 80) continue;
+        out << ui.name(actor) << " (" << ui.kind(actor) << ") | hidden " << number(actor, "bHidden") << " | state "
+            << number(actor, "InteractState") << " | treasure " << number(actor, "TreasureState") << '\n';
+    }
+    for (const auto name : {"SpawnerFruitVolume", "ASpawnerFruitVolume", "FieldActionPointActor"})
+        out << "# instances of " << name << ": " << engine.instances(name).size() << '\n';
+    out << "# radar: AT_UIMiniMapNaviIcon (rendered, +0x88/+0x89 Original, +0xc0/+0xc1 HD-shifted, target, switches)\n";
+    rows = 0;
+    for (const auto& icon : engine.instances("AT_UIMiniMapNaviIcon")) {
+        if (++rows > 40) break;
+        const auto target = ui.child(icon, "TargetActor");
+        out << ui.name(icon) << " | rendered " << (ui.rendered(icon) ? "yes" : "no") << " | 88/89 "
+            << byte_at(icon, 0x88) << '/' << byte_at(icon, 0x89) << " | c0/c1 " << byte_at(icon, 0xc0) << '/'
+            << byte_at(icon, 0xc1) << " | target " << (target ? ui.path(target) : std::string("none")) << " | sw "
+            << (ui.rendered(ui.child(icon, "WL_QuestIconSw")) ? "Q" : "-")
+            << (ui.rendered(ui.child(icon, "WL_NaviIconSw")) ? "N" : "-")
+            << (ui.rendered(ui.child(icon, "WL_Icon_ImgSw")) ? "I" : "-") << " | navi index "
+            << number(ui.child(icon, "WL_NaviIconSwitcher"), "ActiveWidgetIndex") << '\n';
+    }
+
     out << "\n# cinematics (description id, playing, seconds)\n";
     bool described_player = false;
     for (const auto& actor : ui.instances("PreRenderDemoActor")) {

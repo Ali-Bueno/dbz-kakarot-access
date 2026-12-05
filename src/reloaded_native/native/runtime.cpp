@@ -394,6 +394,11 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
     }
     const bool input = pad.pressed != 0 || keys != 0;
     ReadContext context{ui_, language_, now, field_visible, changing, input};
+    if (pad.connected && pad.packet != pad_packet_) {
+        pad_packet_ = pad.packet;
+        pad_used_ = now;
+    }
+    context.pad = pad.connected && pad_used_ && now - *pad_used_ < std::chrono::minutes(2);
     if (!reader_enabled_) {
         if (tone_live_) {
             audio_.tone_stop();

@@ -26,6 +26,8 @@ struct WorldPoi {
 // Extend the radar with current, visible field actors outside the minimap lists.
 class WorldPoiObservation {
 public:
+    // The spoken name of a character actor (speakerID, CharacterName, then its Cpl code).
+    std::string character_name(Ui& ui, const ObjectRef& actor);
     using Message = std::function<std::optional<std::string>(std::string_view)>;
 
     explicit WorldPoiObservation(Message message = {});

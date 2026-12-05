@@ -204,9 +204,11 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                     if (terrain.orb_event == OrbRouteEvent::Detour) key = "nav_guidance_detour";
                     else if (terrain.orb_event == OrbRouteEvent::Rejoin) key = "nav_guidance_rejoin";
                     else if (terrain.status == TerrainStatus::Planning) key = "nav_checked_route_planning";
-                    else if (terrain.status == TerrainStatus::Fallback)
+                    else if (terrain.status == TerrainStatus::Fallback) {
                         key = terrain.movement == TerrainMovement::Ground ? "nav_checked_walk_unavailable" :
                             "nav_checked_route_unavailable";
+                        log("[KakarotAccess.Reloaded] route check failed: " + std::string(terrain.reason));
+                    }
                     else if (terrain.around) key = "nav_guidance_around";
                     else if (!terrain.orb_unavailable.empty()) key = "nav_guidance_orbs_unavailable";
                     if (!key.empty()) speech_.say(language_.text(key), false, true);
