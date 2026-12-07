@@ -2,6 +2,18 @@
 
 ---
 
+## 0.2.5 - 2026-12-07
+
+- **Ending credits are read when they appear.** At the end of the Saiyan saga, each credit was read
+  a little before it showed up on screen. Now the mod waits until it is actually visible. Not tested
+  in the game yet.
+- **Two more Saiyan saga movies have audio description:** the montage that opens the saga, and the
+  short scene where Goku drops from the sky. Not tested in the game yet.
+- Still missing: about 16 Saiyan saga cutscenes played in the game engine (not movies) have no
+  description yet. Describing them means capturing them while playing.
+
+---
+
 ## 0.2.4 - 2026-12-07
 
 - **Characters in the radar's Characters list are named on the HD edition.** Most of them were just

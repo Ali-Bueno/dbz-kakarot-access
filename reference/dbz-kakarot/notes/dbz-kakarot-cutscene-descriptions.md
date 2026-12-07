@@ -142,3 +142,12 @@ Voice gaps: `ffmpeg -map 0:a:1 -af silencedetect=noise=-35dB:d=0.6`. The moved c
 visual moment with no `before`, so the live subtitle gate may drop them. Other scenes were not
 re-audited against frames; a cue whose timing sits at the start of a long silent gap after a long
 dialogue run is the pattern to suspect.
+
+## Saiyan saga coverage check (2026-12-07)
+
+Compared the `Art/DEMO/C01/<chapter>/S<scene>/` folders in the pak index (47 scenes) with the
+catalog and the `Movies\C01_*_mov.usm` files. Two movies had no cues and were authored from contact sheets
+of every 8th frame: `C01_000_S040` (saga-opening montage, stereo music only, no voice tracks, so
+`before = 0`) and `C01_060_S015` (Goku drops from the sky, then streaks off; voice 1.96-3.58 s on
+both mono tracks). The 16 real-time scenes without a cue are listed in STATUS.md (2026-12-07);
+they need in-game frames. To repeat the check for another saga, swap `C01` in that comparison.

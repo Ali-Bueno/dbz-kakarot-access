@@ -52,6 +52,20 @@ Focus reward(Ui& ui)
     return focus;
 }
 
+// True unless a panel between the widget and its WidgetTree root is faded out. The telop's
+// In_INST/Out_INST animate All_Quest_Main_Telop's RenderOpacity, not the host's: the next
+// credit's text is filled in while that panel is at 0 (player report 2026-12-07).
+bool panels_rendered(Ui& ui, ObjectRef widget)
+{
+    for (int depth = 0; depth < 8; ++depth) {
+        const auto panel = ui.child(ui.child(widget, "Slot"), "Parent");
+        if (!panel) return true;
+        if (ui.on_screen(panel) && !ui.rendered(panel)) return false;
+        widget = panel;
+    }
+    return true;
+}
+
 Focus telop(Ui& ui)
 {
     constexpr std::array slots{
@@ -66,7 +80,7 @@ Focus telop(Ui& ui)
         if (!focus.owner) focus.owner = host;
         for (const auto member : slots) {
             const auto row = ui.child(host, member);
-            if (!ui.rendered(row)) continue;
+            if (!ui.rendered(row) || !panels_rendered(ui, row)) continue;
             const auto label = ui.first_text(row, {"Txt_Caption"});
             const auto name = ui.first_text(row, {"Txt_Name", "Txt_Name_Foreign_Lang00"});
             append(focus.announcements, phrase({label, name}));

@@ -54,6 +54,15 @@
     {"C01_000_S020_MOV", 15, 2.62, "Piccolo fires."},
     {"C01_000_S020_MOV", 880, 13.00, "Goku's blue beam meets Piccolo's blast."},
 
+    // Saiyan saga opening montage: music only, no dialogue (frames + silencedetect 2026-12-07).
+    {"C01_000_S040_MOV", 140, 0.0, "Goku and Gohan smile."},
+    {"C01_000_S040_MOV", 330, 0.0, "Raditz flexes."},
+    {"C01_000_S040_MOV", 480, 0.0, "Gohan bursts free."},
+    {"C01_000_S040_MOV", 680, 0.0, "Nappa and Vegeta land."},
+    {"C01_000_S040_MOV", 900, 0.0, "Goku faces Vegeta."},
+    {"C01_000_S040_MOV", 1140, 0.0, "Vegeta becomes a Great Ape."},
+    {"C01_000_S040_MOV", 1380, 0.0, "Goku and Vegeta, face to face."},
+
     {"C01_010_S010_GDM", 25, 0.0, "On a distant, burning world, Vegeta, Nappa, and Raditz stand together."},
 
     {"C01_010_S020_GDM", 25, 0.0, "Goku stands alone beneath an open sky."},
@@ -153,6 +162,10 @@
     {"C01_050_S070_MOV", 1160, 14.639, "Nappa fires at Gohan."},
     {"C01_050_S070_MOV", 2455, 31.138, "Piccolo shields Gohan from the blast."},
 
+
+    // Goku drops from the sky, then streaks away; voice 1.96-3.58 s.
+    {"C01_060_S015_MOV", 10, 1.96, "Goku plummets."},
+    {"C01_060_S015_MOV", 360, 0.0, "Goku dashes off."},
 
     {"C01_060_S070_MOV", 25, 7.630, "Red rock pillars fill the desert."},
     {"C01_060_S070_MOV", 3270, 35.514, "Vegeta stands above Goku."},

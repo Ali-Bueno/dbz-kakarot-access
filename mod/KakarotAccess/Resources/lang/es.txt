@@ -485,6 +485,15 @@ ad_C00_000_S000_MOV_9430 = Un Kamehameha se carga y dispara.
 ad_C00_000_S000_MOV_9820 = Tres columnas de luz se alzan de noche.
 ad_C00_000_S000_MOV_10050 = Los héroes, juntos, sobre rojo.
 ad_C00_000_S000_MOV_10430 = El equipo, tres de ellos Súper Saiyans.
+ad_C01_000_S040_MOV_140 = Goku y Gohan sonríen.
+ad_C01_000_S040_MOV_330 = Raditz exhibe su fuerza.
+ad_C01_000_S040_MOV_480 = Gohan se libera de golpe.
+ad_C01_000_S040_MOV_680 = Nappa y Vegeta aterrizan.
+ad_C01_000_S040_MOV_900 = Goku se enfrenta a Vegeta.
+ad_C01_000_S040_MOV_1140 = Vegeta se convierte en mono gigante.
+ad_C01_000_S040_MOV_1380 = Goku y Vegeta, cara a cara.
+ad_C01_060_S015_MOV_10 = Goku cae en picado.
+ad_C01_060_S015_MOV_360 = Goku sale disparado.
 # Navigation and radar phrases
 cat_dmedal = Medalla D
 cat_enemy_base_freezer = base del Ejército de Freezer
