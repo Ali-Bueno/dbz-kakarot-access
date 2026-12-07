@@ -11,6 +11,10 @@
   short scene where Goku drops from the sky. Not tested in the game yet.
 - Still missing: about 16 Saiyan saga cutscenes played in the game engine (not movies) have no
   description yet. Describing them means capturing them while playing.
+- **Updating from the game works when Steam keeps the game on another drive.** Some players saw "Game
+  directory not found" when they accepted the update offered at game start, while running the
+  installer by hand worked. The installer now finds the game through Steam in that case too. The
+  fixed installer replaced the one in this release on 2026-12-07; not tested with a real update yet.
 
 ---
 
