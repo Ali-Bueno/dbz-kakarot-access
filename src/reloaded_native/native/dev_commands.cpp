@@ -94,7 +94,8 @@ constexpr const char* help_text =
     "  find <Class> [limit]   live instances of a class (short name): address and path\n"
     "  props <path|0xaddr> [filter]  reflected properties of one object, with values\n"
     "  pad <buttons..> [ms]   hold buttons on the controller (a b x y up down left right start\n"
-    "                         back lb rb lt rt l3 r3 lsup lsdown lsleft lsright), default 120 ms\n"
+    "                         back lb rb lt rt l3 r3 lsup lsdown lsleft lsright\n"
+    "                         rsup rsdown rsleft rsright), default 120 ms\n"
     "  stick <x> <y> [ms]     hold the left stick (-1..1 each, y up), default 250 ms\n"
     "  route                  field guidance now: target, range, route status, leg and beacon direction\n"
     "  reload / host          (development host) swap the core / show the host state\n";
@@ -105,6 +106,8 @@ struct PadPress {
     std::uint8_t right_trigger{};
     std::int16_t left_x{};
     std::int16_t left_y{};
+    std::int16_t right_x{};
+    std::int16_t right_y{};
 };
 
 bool press(PadPress& pad, std::string_view name)
@@ -130,6 +133,10 @@ bool press(PadPress& pad, std::string_view name)
     else if (name == "lsdown") pad.left_y = -32767;
     else if (name == "lsleft") pad.left_x = -32767;
     else if (name == "lsright") pad.left_x = 32767;
+    else if (name == "rsup") pad.right_y = 32767;
+    else if (name == "rsdown") pad.right_y = -32767;
+    else if (name == "rsleft") pad.right_x = -32767;
+    else if (name == "rsright") pad.right_x = 32767;
     else return false;
     return true;
 }
@@ -276,7 +283,7 @@ std::string Runtime::dev_command(std::string_view line)
             else if (!press(pad, words[n])) return "error: unknown button " + words[n];
         }
         if (inject_pad(pad.buttons, pad.left_trigger, pad.right_trigger, pad.left_x, pad.left_y,
-                       std::min<std::uint32_t>(milliseconds, 10'000)))
+                       std::min<std::uint32_t>(milliseconds, 10'000), pad.right_x, pad.right_y))
             wake_controller_polling();
         return "pressed for " + std::to_string(milliseconds) + " ms" +
                (foreground_ ? "" : " (the game window is not focused: it ignores the pad)");

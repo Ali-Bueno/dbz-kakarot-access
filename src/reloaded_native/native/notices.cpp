@@ -109,6 +109,17 @@ Focus introduction(Ui& ui)
     return focus;
 }
 
+// The banner a town or landmark shows as the player enters it.
+Focus place(Ui& ui)
+{
+    const auto host = ui.child(ui.root(UiRoot::Field), "InfoArea");
+    const auto name = ui.child(host, "TextBox_Area");
+    if (!ui.rendered(host) || !ui.rendered(name) || !panels_rendered(ui, name)) return {};
+    Focus focus{host};
+    append(focus.announcements, ui.first_text(host, {"TextBox_Area"}));
+    return focus;
+}
+
 Focus assault(const ReadContext& context)
 {
     auto& ui = context.ui;
@@ -236,6 +247,7 @@ Focus Notices::read(const ReadContext& context, Notice notice)
     // A character card stays up for seconds; skipping a cinematic fires its card for an instant
     // (HD, 2026-12-05: "Píkoro, el rival de Goku" spoken right after a skip). Wait it out.
     case Notice::Intro: candidate = introduction(ui); retain = 30s; samples = 2; requeue = false; settle = 700ms; break;
+    case Notice::Place: candidate = place(ui); retain = 2s; samples = 2; settle = 300ms; break;
     case Notice::Assault: candidate = assault(context); retain = 3s; break;
     case Notice::BattleResult: candidate = battle_result(ui); retain = 500ms; break;
     case Notice::Toast: candidate = toasts(ui); retain = 1500ms; break;

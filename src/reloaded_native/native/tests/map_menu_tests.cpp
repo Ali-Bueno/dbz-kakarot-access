@@ -487,6 +487,28 @@ void world_map_gate(const Language& language, bool hd)
     ui.node(ui.child(scene.host, "Txt_Area")).label = "Ginger Town";
     require(scene.poll().focus.item == "Ginger Town", "the hovered area is the focused item");
 
+    const auto banner = ui.attach(scene.host, "Map_List_Info_00", {}, "Map_List_Info_C");
+    ui.attach(banner, "Txt00", "A Dragon Ball appeared!");
+    const auto unused = ui.attach(scene.host, "Map_List_Info_01", {}, "Map_List_Info_C");
+    ui.attach(unused, "Txt00", "Mineral Madness!");
+    ui.node(unused).slate = std::uint8_t{1};
+    const auto medals = ui.attach(scene.host, "Pnl_Medal", {}, "CanvasPanel");
+    ui.attach(scene.host, "Txt_medal", "3/10");
+    const auto ticker = ui.attach(scene.host, "Info_Log_Bar01", {}, "Info_Log_Bar01_C");
+    ui.attach(ticker, "ScrText_Info", "Ginger Town is in a frenzy!");
+    poll = scene.poll();
+    require(poll.focus.value == "A Dragon Ball appeared!, D Medals: 3 of 10",
+            "the hovered area's shown banners and D medal count follow its name");
+    require(poll.focus.detail == "Ginger Town is in a frenzy!, View current area info",
+            "the world-map news line precedes the key help");
+    ui.node(medals).slate = std::uint8_t{1};
+    require(scene.poll().focus.value == "A Dragon Ball appeared!", "a hidden medal panel means no medals here");
+    ui.node(ui.child(scene.host, "Txt_Area")).label = {};
+    require(scene.poll().focus.value.empty(), "open terrain has no area status");
+    ui.node(ui.child(scene.host, "Txt_Area")).label = "Ginger Town";
+    ui.node(banner).slate = std::uint8_t{1};
+    ui.node(ticker).slate = std::uint8_t{1};
+
     if (hd) {
         const auto manager = ui.add("MenuManager");
         const auto root = ui.attach(manager, "m_xRootMenu", {}, "RootMenu");

@@ -107,6 +107,7 @@ void Runtime::register_readers()
     register_notice("telop", Notice::Telop);
     register_notice("questcard", Notice::QuestCard);
     register_notice("infoname", Notice::Intro);
+    register_notice("place", Notice::Place);
     register_notice("assault", Notice::Assault);
     dispatcher_.add("tips", [this](const auto& c) { return options_.tips(c); });
     dispatcher_.add("loading", [this](const auto& c) { return shell_.loading(c); }, true);

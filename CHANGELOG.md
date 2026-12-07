@@ -2,6 +2,25 @@
 
 ---
 
+## 0.2.6 - 2026-12-07
+
+- **Camera compass.** When you turn the camera and it settles, the mod says which way it faces:
+  north, north-east, east and so on (8 directions). It also speaks when the game turns the camera
+  for you. You can turn it off in the mod settings menu (L3+R3), "Camera compass". Tested in the
+  game on the original edition.
+- **World map: more about each area.** While moving the cursor over an area, after its name the mod
+  now reads the notices the game shows for it: a Dragon Ball appeared, the area is in a frenzy (and
+  of what kind), a powerful villain appeared. It also reads the D Medals you have found there, like
+  "D Medals: 3 of 10", and the news line that scrolls at the top of the map. Not tested in the game
+  yet. Still missing: the "!" quest markers and the Senzu bean icon; a Ctrl+F7 capture with the world
+  map open and a quest active will help find them.
+- **Place names when you arrive.** The name the game shows when you enter a town or a landmark, like
+  Lacco Village or Kame House, is now read. The game itself only names about 50 places (towns and
+  landmarks); coasts, islands and other open areas have no name in the game files, so there is
+  nothing to read there. Not tested in the game yet.
+
+---
+
 ## 0.2.5 - 2026-12-07
 
 - **Ending credits are read when they appear.** At the end of the Saiyan saga, each credit was read

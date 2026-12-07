@@ -108,6 +108,7 @@ struct WorldNavigationResponse {
     unsigned explore_cue_count{};
     std::optional<RadarFocus> explore_focus;
     bool field_open{};
+    std::optional<PlanarHeading> camera;
     std::optional<TerrainResult> terrain;
     bool announce_terrain{};
     bool side_objective_unavailable{};

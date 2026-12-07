@@ -1,0 +1,107 @@
+# KakarotAccess: named place volumes (LandmarkVolume / TownBoundsVolume) and MapParam town/landmark rectangles.
+# Extracted offline 2026-12-07 from Original paks (UE 4.21). Units: Unreal cm, world X/Y of each level. half_* = box half-extent before yaw. See dbz-kakarot-place-names-and-compass.md
+source	level_or_table	class_or_maptype	actor_or_row	LandmarkNameID	TownNameID	LandmarkAreaName	TownID	center_x	center_y	center_z	yaw_deg	half_x	half_y	half_z	name_en	name_es
+volume	Area01/Levels/AREA01_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_LuccaVillage	Area_01_002	Area_01_002			32120	-84440	60960	0.0	15000	15000	15000	Lucca Village	Aldea Lucca
+volume	Area01/Levels/AREA01_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_OliveVillage	Area_01_001	Area_01_001			225580	203490	56060	0.0	15000	15000	10000	Olive Village	Aldea Olive
+volume	Area02/DLC/11/LD/AREA02_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_KameHouse_021	Area_02_001	Area_02_001	area0201	area0201	45300	-72490	160	0.0	7500	7500	10000	Kame House	Kame House
+volume	Area02/DLC/11/LD/AREA02_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_RakkoVillage_022	Area_02_002	Area_02_002			-268586	-233265	-4200	0.0	15000	15000	15000	Lacco Village	Aldea Lacco
+volume	Area02/LD/AREA02_Always	TownBoundsVolume	TownBoundsVolume_KameHouse_021	Area_02_001	Area_02_001	area0201	area0201	45300	-72490	160	0.0	7500	7500	10000	Kame House	Kame House
+volume	Area02/LD/AREA02_Always	TownBoundsVolume	TownBoundsVolume_RakkoVillage_022	Area_02_002	Area_02_002			-268586	-233265	-4200	0.0	15000	15000	15000	Lacco Village	Aldea Lacco
+volume	Area03/DLC/08/ENV/Area03_Env_Orangecity_00_HOPE	TownBoundsVolume	TownBoundsVolume_OrangeCity	Area_03_002	Area_03_002	area0301	area0301	68382	-200738	19880	0.0	66491	70051	41500	Orange City	Ciudad Naranja
+volume	Area03/DLC/10/LD/AREA03_DLC_05_Always	LandmarkVolume	LandmarkVolume_SonGohanHouse_35	Area_03_005				212847	209730	40495	25.0	6000	6000	6000	Gohan's House	Casa de Gohan
+volume	Area03/DLC/10/LD/AREA03_DLC_05_Always	LandmarkVolume	LandmarkVolume_YamchaHouse_36	Area_03_004				-207350	145430	6675	0.0	6000	6000	10000	Yamcha's Hideout	Guarida de Yamcha
+volume	Area03/ENV/Area03_Env_Orangecity_00	TownBoundsVolume	TownBoundsVolume_OrangeCity	Area_03_002	Area_03_002	area0301	area0301	68382	-200738	19880	0.0	66491	70051	41500	Orange City	Ciudad Naranja
+volume	Area03/ENV/Area03_Env_SatanHouse_00	TownBoundsVolume	TownBoundsVolume_SatanCity_32	Area_03_003	Area_03_002	area0302	area0301	68382	-200738	19880	0.0	66491	70051	41500	Satan City	Ciudad Satán
+volume	Area03/LD/AREA03_C01_EVT_MAIN_ALWAYS	LandmarkVolume	LandmarkVolume_SonGohanHouse_034	Area_03_005				212847	209730	40495	25.0	6000	6000	6000	Gohan's House	Casa de Gohan
+volume	Area03/LD/AREA03_C01_EVT_MAIN_ALWAYS	LandmarkVolume	LandmarkVolume_YamchaHouse_035	Area_03_004				-207350	145430	6675	0.0	6000	6000	10000	Yamcha's Hideout	Guarida de Yamcha
+volume	Area03/LD/AREA03_C01_EVT_MAIN_ALWAYS	TownBoundsVolume	TownBoundsVolume_KaelinVillage_032	Area_03_008	Area_03_001			108800	-12300	39200	-25.0	17500	17500	10000	Keilin Village	Aldea Keilin
+volume	Area04/DLC/11/LD/AREA04_DLC_06_Always	LandmarkVolume	LandmarkVolume_Break	Area_04_001				-103110	177750	-5600	0.0	100000	50000	50000	Blake Bog	Ciénaga Blake
+volume	Area04/DLC/11/LD/AREA04_DLC_06_Always	LandmarkVolume	LandmarkVolume_Gizard	Area_04_002				16830	-139210	-5600	0.0	150000	100000	50000	Gizard Wasteland	Páramo de Gizard
+volume	Area04/DLC/11/LD/AREA04_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_BarreVillage_041	Area_04_003	Area_01_001			-231170	70570	-12260	0.0	7500	7500	10000	Berl Village	Aldea Berl
+volume	Area04/LD/AREA04_C01_EVT_MAIN_Always	LandmarkVolume	LandmarkVolume_Break	Area_04_001				-103110	177750	-5600	0.0	100000	50000	50000	Blake Bog	Ciénaga Blake
+volume	Area04/LD/AREA04_C01_EVT_MAIN_Always	LandmarkVolume	LandmarkVolume_Gizard	Area_04_002				16830	-139210	-5600	0.0	150000	100000	50000	Gizard Wasteland	Páramo de Gizard
+volume	Area04/LD/AREA04_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_BarreVillage_041	Area_04_003	Area_01_001			-231170	70570	-12260	0.0	7500	7500	10000	Berl Village	Aldea Berl
+volume	Area05/LD/AREA05_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_PapayaTown_052	Area_05_001	Area_01_001	area0501		-164660	191700	-12150	0.0	32500	32500	40000	Papaya Town	Ciudad Papaya
+volume	Area05/LD/AREA05_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_TenkaichiBudokai_051	Area_05_002	Area_01_001	area0502		121390	-77690	11380	0.0	40000	42500	20227	World Tournament Arena	Arena del Torneo Mundial
+volume	Area06/LD/AREA06_C04_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_NamsVillage_061	Area_06_002	Area_01_001			-282680	187190	17525	0.0	35972	26876	23055	Nam's Village	Aldea de Nam
+volume	Area07/DLC/08/LD/Area07_DLC_03_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp	Area_35_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	Area07/DLC/08/LD/Area07_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_07_GingerTown_352	Area_35_002	Area_07_002	area0701	area0701	40050	-170590	26069	0.0	40000	40000	40000	Gingertown	Gingertown
+volume	Area07/DLC/08/LD/Area07_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_07_WestCity_351	Area_35_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	Area07/DLC/10/LD/AREA07_DLC_05_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp2	Area_07_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	Area07/DLC/10/LD/AREA07_DLC_05_Always	TownBoundsVolume	TownBoundsVolume_WestCity_72	Area_07_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	Area07/DLC/11/LD/AREA07_DLC_06_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp	Area_07_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	Area07/DLC/11/LD/AREA07_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_GingerTown_072	Area_07_002	Area_07_002	area0701	area0701	40050	-170590	26069	0.0	40000	40000	40000	Gingertown	Gingertown
+volume	Area07/DLC/11/LD/AREA07_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_WestCity_071	Area_07_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	Area07/LD/AREA07_C02_EVT_MAIN_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp	Area_07_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	Area07/LD/AREA07_C02_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_GingerTown_072	Area_07_002	Area_07_002	area0701	area0701	40050	-170590	26069	0.0	40000	40000	40000	Gingertown	Gingertown
+volume	Area07/LD/AREA07_C02_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_WestCity_071	Area_07_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	Area08/LD/AREA08_ALWAYS	TownBoundsVolume	TownBoundsVolume_Village_081	Area_08_001				-590	2070	-1845	0.0	7500	7500	7500	Sacred Land of Korin	Tierra sagrada de Karin
+volume	Area08/PLA/AREA08_PLA_010	TownBoundsVolume	TownBoundsVolume_Village_081	Area_08_001				-590	2070	-1845	0.0	7500	7500	7500	Sacred Land of Korin	Tierra sagrada de Karin
+volume	Area09/LD/AREA09_C01_EVT_MAIN_ALWAYS	TownBoundsVolume	TownBoundsVolume_JinlonVillage_091	Area_09_004				98278	79394	-8845	0.0	15000	7500	15000	Jingron Village	Aldea Jingron
+volume	Area10/LD/AREA10_Always	TownBoundsVolume	TownBoundsVolume_BellsVillage_101	Area_10_002	Area_01_001			73885	929	-1229	0.0	11000	10000	10000	Bells Village	Aldea Bells
+volume	Area11/ENV/Area11_Env_CapsuleHouse_00	TownBoundsVolume	TownBoundsVolume_116	Area_11_006				202380	59410	1500	0.0	7500	7500	15000	Bulma's Capsule House	Casa Cápsula de Bulma
+volume	Area11/PLA/AREA11_LANDMARKNPC_C02	TownBoundsVolume	TownBoundsVolume_114	Area_11_004				-274490	-196630	26040	0.0	15000	15000	5000	Guru's House	Casa del Gran anciano
+volume	Area11/PLA/AREA11_LANDMARKNPC_C02	TownBoundsVolume	TownBoundsVolume_115	Area_11_005				-188350	225200	680	0.0	15000	15000	15000	Frieza's Spaceship	Nave de Freezer
+volume	Area14/LD/AREA14_C01_EVT_MAIN_Always	TownBoundsVolume	TownBoundsVolume_Village	Area_14_001	Area_02_002			0	0	2450	0.0	17500	17500	7500	Kami's Lookout	Templo Sagrado de Kamisama
+volume	Area18/LD/AREA18_Always	TownBoundsVolume	TownBoundsVolume_GokuHouseInSide_38	Area_03_001	Area_03_001	Area18_P		0	0	0	-25.0	10000	10000	10000	Goku's House	Casa de Goku
+volume	DLC/08/Area35/LD/Area35_DLC_03_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp	Area_35_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	DLC/08/Area35/LD/Area35_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_35_GingerTown_352	Area_35_002	Area_07_002	area0701	area0701	40050	-170590	26069	0.0	40000	40000	40000	Gingertown	Gingertown
+volume	DLC/08/Area35/LD/Area35_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_35_WestCity_351	Area_35_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	DLC/08/Area36/LD/Area36_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_1	Area_36_001		Area36_P		0	0	0	0.0	2500	2500	2500	Underground Laboratory	Laboratorio subterráneo
+volume	DLC/08/Area40/LD/Area40_DLC_03_Always	LandmarkVolume	LandmarkVolume_WestCity_CapsuleCorp	Area_35_003				73995	114955	600	0.0	16000	13000	15000	Capsule Corporation	Corporación Cápsula
+volume	DLC/08/Area40/LD/Area40_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_35_GingerTown_352	Area_35_002	Area_07_002	area0701	area0701	40050	-170590	26069	0.0	40000	40000	40000	Gingertown	Gingertown
+volume	DLC/08/Area40/LD/Area40_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_35_WestCity_351	Area_35_001	Area_07_001	area0702	area0702	87990	132327	24968	0.0	65969	77867	75000	West City	Capital del Oeste
+volume	DLC/08/Area41/LD/Area41_DLC_03_Always	TownBoundsVolume	TownBoundsVolume_1	Area_41_001		Area41_P		0	0	0	0.0	1750	1750	1750	Submarine	Submarino
+volume	DLC/09/Area42/LD/AREA42_Always	LandmarkVolume	LandmarkVolume_FreezaBase	Area_42_001				41851	103516	20000	0.0	136166	79999	34631	Frieza Force Base	Base del Ejército de Freezer
+volume	DLC/09/Area42/LD/AREA42_Always	LandmarkVolume	LandmarkVolume_MedicalCenter	Area_43				-24932	126253	33578	0.0	19450	20025	14750	Medical Center	Centro médico
+volume	DLC/09/Area42/LD/AREA42_Always	LandmarkVolume	LandmarkVolume_SaiyanGathering	Area_42_004				-5669	65982	29055	0.0	9225	10450	10700	Saiyan Stomping Ground	Lugar de encuentro de los saiyajin
+volume	DLC/09/Area42/LD/AREA42_Always	LandmarkVolume	LandmarkVolume_Village	Area_42_002				-109130	-223831	35000	0.0	31880	27010	35096	Saiyan Settlement	Asentamiento de los saiyajin
+volume	DLC/09/Area43/LD/AREA43_Always	LandmarkVolume	LandmarkVolume_MedicalRoom	Area_42_003				39	855	450	0.0	2000	3000	500	Medical Room	Sala médica
+volume	DLC/09/Area43/LD/AREA43_Always	LandmarkVolume	LandmarkVolume_Nursery	Area_42_005				4492	3009	450	0.0	250	1500	500	Nursery	Guardería
+volume	DLC/10/Area56/LD/Area56_DLC_05_Always	TownBoundsVolume	TownBoundsVolume_TenkaichiBudokai_52	Area_05_002	Area_01_001	Area5601		113740	-49650	17901	0.0	29735	34835	20227	World Tournament Arena	Arena del Torneo Mundial
+volume	DLC/10/Area57/LD/AREA57_DLC_05_Always	TownBoundsVolume	TownBoundsVolume_PapayaTown_052	Area_05_001	Area_01_001	area0501		-164660	191700	-12150	0.0	32500	32500	40000	Papaya Town	Ciudad Papaya
+volume	DLC/10/Area58/LD/Area58_DLC_05_Always	TownBoundsVolume	TownBoundsVolume_TenkaichiBudokai_52	Area_05_002	Area_01_001	Area5601		107837	-61495	17901	0.0	59469	51227	20227	World Tournament Arena	Arena del Torneo Mundial
+volume	DLC/11/Area61/LD/Area61_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_PapayaTown_052	Area_05_001	Area_01_001	Area61_02		-164660	191700	-12150	0.0	32500	32500	40000	Papaya Town	Ciudad Papaya
+volume	DLC/11/Area61/LD/Area61_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_TenkaichiBudokai_051	Area_05_002	Area_01_001	Area61_01		101926	-62282	11380	0.0	54871	48063	20227	World Tournament Arena	Arena del Torneo Mundial
+volume	DLC/11/Area62/ENV/Area62_Env_SatanHouse_00	TownBoundsVolume	TownBoundsVolume_SatanCity_32	Area_03_003	Area_03_002	Area62_01	area0301	68382	-200738	19880	0.0	66491	70051	41500	Satan City	Ciudad Satán
+volume	DLC/11/Area62/LD/AREA62_DLC_06_Always	LandmarkVolume	LandmarkVolume_SonGohanHouse_36	Area_03_005				212847	209730	40495	25.0	6000	6000	6000	Gohan's House	Casa de Gohan
+volume	DLC/11/Area62/LD/AREA62_DLC_06_Always	LandmarkVolume	LandmarkVolume_YamchaHouse_37	Area_03_004				-207350	145430	6675	0.0	6000	6000	10000	Yamcha's Hideout	Guarida de Yamcha
+volume	DLC/11/Area62/LD/AREA62_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_KaelinVillage_032	Area_03_008	Area_03_001			108800	-12300	39200	-25.0	17500	17500	10000	Keilin Village	Aldea Keilin
+volume	DLC/11/Area63/LD/Area63_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_GokuHouseInSide_38	Area_03_001	Area_03_001	Area18_P		0	0	0	-25.0	10000	10000	10000	Goku's House	Casa de Goku
+volume	DLC/11/Area64/LD/Area64_DLC_06_Always	TownBoundsVolume	TownBoundsVolume_GokuHouseInSide_38	Area_03_005	Area_03_001	Area18_P		0	0	0	-25.0	10000	10000	10000	Gohan's House	Casa de Gohan
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_01	Area71_FloatingIsland_01				-216242	100284	26180	-48.4	10000	10000	2500	Floating Island – In Front of the Dabura Statue	Isla Flotante - Frente a la Estatua de Dábura
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_02	Area71_FloatingIsland_02				-75694	-10702	27112	-50.3	10000	10000	2500	Floating Island – North of Kadan Castle	Isla Flotante - Norte del Castillo Kadan
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_03	Area71_FloatingIsland_03				54421	-118526	27162	-45.9	10000	10000	2500	Floating Island – Northwest of the Volcanic Zone	Isla Flotante - Noroeste de la Zona Volcánica
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_04	Area71_FloatingIsland_04				89252	-76356	27498	32.9	10000	10000	2500	Floating Island – Southeast of the Volcanic Zone	Isla Flotante - Suroeste de la Zona Volcánica
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_05	Area71_FloatingIsland_05				74733	77499	36954	-24.5	10000	10000	2500	Floating Island – West of the Village	Isla Flotante - Oeste de la Aldea
+volume	DLC/12/Area71/LD/Area71_DLC_07_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_06	Area71_FloatingIsland_06				187306	43608	30972	-21.5	10000	10000	2500	Floating Island – East of the Village	Isla Flotante - Este de la Aldea
+volume	DLC/13/Area85/LD/Area85_DLC_08_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_01	Area85_FloatingIsland_01				-15120	75940	32366	-72.2	8625	8875	3750	Floating Island: Southeast of Frontline Base	Isla Flotante: sureste de la base de avanzada
+volume	DLC/13/Area85/LD/Area85_DLC_08_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_02	Area85_FloatingIsland_02				7486	-126001	24974	-82.2	10625	9875	3750	Floating Island: South of Giant Cave	Isla flotante: Sur de la cueva gigante
+volume	DLC/13/Area85/LD/Area85_DLC_08_WPFloatingIsland	LandmarkVolume	LandmarkVolume_FloatingIsland_03	Area85_FloatingIsland_03				-22726	-196719	32316	2.4	10625	9875	3750	Floating Island: Northwest of Giant Cave	Isla flotante: Noroeste de la cueva gigante
+mapparam	Parameter/UI/MapParam	Town	area0201	Area_02_001		area0201		45370	-72435		0.0	20250	20250		Kame House	Kame House
+mapparam	Parameter/UI/MapParam	Town	area0301	Area_03_002		area0301		69821	-196562		0.0	85114	85114		Orange City	Ciudad Naranja
+mapparam	Parameter/UI/MapParam	Town	area0302	Area_03_003		area0302		69821	-196562		0.0	85114	85114		Satan City	Ciudad Satán
+mapparam	Parameter/UI/MapParam	Town	area0501	Area_05_001		area0501		-168113	193200		0.0	45000	45000		Papaya Town	Ciudad Papaya
+mapparam	Parameter/UI/MapParam	Town	area0502	Area_05_002		area0502		120637	-75190		0.0	45000	45000		World Tournament Arena	Arena del Torneo Mundial
+mapparam	Parameter/UI/MapParam	Town	area0701	Area_07_002		area0701		39050	-172257		0.0	45000	45000		Gingertown	Gingertown
+mapparam	Parameter/UI/MapParam	Town	area0702	Area_07_001		area0702		88936	129894		0.0	85114	85114		West City	Capital del Oeste
+mapparam	Parameter/UI/MapParam	Landmark	L_Area01_1	Area_01_001		None		223100	203600		0.0	22500	22500		Olive Village	Aldea Olive
+mapparam	Parameter/UI/MapParam	Landmark	L_Area01_2	Area_01_002		None		31110	-85200		0.0	20000	20000		Lucca Village	Aldea Lucca
+mapparam	Parameter/UI/MapParam	Landmark	L_Area03_1	Area_03_001		None		48410	298210		0.0	7500	7500		Goku's House	Casa de Goku
+mapparam	Parameter/UI/MapParam	Landmark	L_Area03_2	Area_03_008		None		108800	-12300		0.0	20000	20000		Keilin Village	Aldea Keilin
+mapparam	Parameter/UI/MapParam	Landmark	L_Area03_3	Area_03_004		None		-207280	145330		0.0	12000	12000		Yamcha's Hideout	Guarida de Yamcha
+mapparam	Parameter/UI/MapParam	Landmark	L_Area03_4	Area_03_005		None		212845	209730		0.0	6005	6000		Gohan's House	Casa de Gohan
+mapparam	Parameter/UI/MapParam	Landmark	L_Area04_1	Area_04_003		None		-231170	70570		0.0	16000	16000		Berl Village	Aldea Berl
+mapparam	Parameter/UI/MapParam	Landmark	L_Area06_1	Area_06_002		None		-282680	187190		0.0	42500	42500		Nam's Village	Aldea de Nam
+mapparam	Parameter/UI/MapParam	Landmark	L_Area09_1	Area_09_004		None		93250	61800		0.0	25000	25000		Jingron Village	Aldea Jingron
+mapparam	Parameter/UI/MapParam	Landmark	L_Area10_1	Area_10_002		None		75380	2200		0.0	15000	15000		Bells Village	Aldea Bells
+mapparam	Parameter/UI/MapParam	Town	Area5601_DLC5	Area_05_002		Area5601		119000	-53000		0.0	40000	40000		World Tournament Arena	Arena del Torneo Mundial
+mapparam	Parameter/UI/MapParam	Town	Area58_P_DLC5	Area_05_002		Area56_P		119000	-53000		0.0	40000	40000		World Tournament Arena	Arena del Torneo Mundial
+mapparam	Parameter/UI/MapParam	Town	area0501_DLC5	Area_05_001		area0501		-168113	193200		0.0	45000	45000		Papaya Town	Ciudad Papaya
+mapparam	Parameter/UI/MapParam	Town	area0701_DLC5	Area_07_002		area0701		39050	-172257		0.0	45000	45000		Gingertown	Gingertown
+mapparam	Parameter/UI/MapParam	Town	area0702_DLC5	Area_07_001		area0702		88936	129894		0.0	85114	85114		West City	Capital del Oeste
+mapparam	Parameter/UI/MapParam	Town	Area61_01_DLC6	Area_05_002		Area61_01		111380	-63950		0.0	64999	65000		World Tournament Arena	Arena del Torneo Mundial
+mapparam	Parameter/UI/MapParam	Town	Area61_02_DLC6	Area_05_001		Area61_02		-168113	193200		0.0	45000	45000		Papaya Town	Ciudad Papaya
+mapparam	Parameter/UI/MapParam	Town	Area62_01_DLC6	Area_03_003		Area62_01		69821	-196562		0.0	85114	85114		Satan City	Ciudad Satán
+mapparam	Parameter/UI/MapParam	Town	Area0701_DLC6	Area_07_002		area0701		39050	-172257		0.0	45000	45000		Gingertown	Gingertown
+mapparam	Parameter/UI/MapParam	Town	Area0702_DLC6	Area_07_001		area0702		88936	129894		0.0	85114	85114		West City	Capital del Oeste

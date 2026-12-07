@@ -28,6 +28,7 @@ struct FixtureUi final : Ui {
         std::map<std::string, ObjectRef, std::less<>> members;
     };
     std::map<std::uint32_t, Node> state;
+    ObjectRef field;
 
     ObjectRef add(std::string type, std::string label = {})
     {
@@ -57,6 +58,7 @@ struct FixtureUi final : Ui {
         const auto found = state.find(ref.index);
         return ref && found != state.end() && found->second.ref == ref;
     }
+    ObjectRef root(UiRoot id) override { return id == UiRoot::Field ? field : ObjectRef{}; }
     ObjectRef capture(std::uintptr_t) override { return {}; }
     ObjectRef find(std::string_view) override { return {}; }
     std::vector<ObjectRef> instances(std::string_view type) override
@@ -119,6 +121,37 @@ void credits_wait_for_the_faded_panel(const Language& language)
             "an unplaceable panel does not silence the credits");
 }
 
+void place_banner_is_read_once_per_entry(const Language& language)
+{
+    FixtureUi ui;
+    Notices notices;
+    ui.field = ui.add("AT_UIFieldManager");
+    const auto banner = ui.attach(ui.field, "InfoArea");
+    ui.attach(banner, "TextBox_Area", "Lacco Village");
+
+    auto now = Clock::time_point{} + 1h;
+    // Polls every 100 ms for the given time; returns every line spoken.
+    const auto watch = [&](Clock::duration span) {
+        std::vector<std::string> heard;
+        for (const auto end = now + span; now < end; now += 100ms) {
+            const auto focus = notices.read({ui, language, now}, Notice::Place);
+            notices.announced(Notice::Place, focus);
+            heard.insert(heard.end(), focus.announcements.begin(), focus.announcements.end());
+        }
+        return heard;
+    };
+    require(watch(200ms).empty(), "a banner flashed for two polls stays silent");
+    ui.node(banner).shown = false;
+    require(watch(3s).empty(), "a hidden banner says nothing");
+    ui.node(banner).shown = true;
+    const auto entered = watch(2s);
+    require(entered.size() == 1 && entered[0] == "Lacco Village", "the place name is read once it settles");
+    ui.node(banner).shown = false;
+    watch(3s);
+    ui.node(banner).shown = true;
+    require(watch(1s).size() == 1, "entering the place again reads it again");
+}
+
 }
 
 int main(int argc, char** argv)
@@ -127,5 +160,6 @@ int main(int argc, char** argv)
     Language language;
     require(language.load(argv[1], "en"), "failed to load English mod strings");
     credits_wait_for_the_faded_panel(language);
+    place_banner_is_read_once_per_entry(language);
     std::cout << "Notice fixtures passed\n";
 }

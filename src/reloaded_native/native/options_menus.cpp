@@ -619,7 +619,7 @@ constexpr std::uint16_t dpad_up = 0x0001, dpad_down = 0x0002, dpad_left = 0x0004
 constexpr std::uint16_t left_thumb = 0x0040, right_thumb = 0x0080;
 constexpr std::uint16_t accept = 0x1000, cancel = 0x2000;
 constexpr auto drain_timeout = 3s;
-constexpr int option_count = 7;
+constexpr int option_count = 8;
 
 template<std::size_t N>
 std::string_view cycle(const std::array<std::string_view, N>& values, std::string_view current, int step)
@@ -703,6 +703,9 @@ ConfigEvent ConfigMenu::change(Settings& settings, int direction) const
     case ConfigOption::RadarAutotrack:
         written = settings.set("radar_autotrack", settings.autotrack_enabled() ? "off" : "on");
         break;
+    case ConfigOption::CameraCompass:
+        written = settings.set("camera_compass", settings.compass_enabled() ? "off" : "on");
+        break;
     case ConfigOption::Braille:
         written = settings.set("braille", cycle(modes, settings.braille(), direction));
         break;
@@ -732,6 +735,8 @@ std::string ConfigMenu::repeat(const Settings& settings, const Language& languag
         return phrase({language.text("cfg_action_prompts"), on_off(settings.action_prompts_enabled())});
     case ConfigOption::RadarAutotrack:
         return phrase({language.text("cfg_radar_autotrack"), on_off(settings.autotrack_enabled())});
+    case ConfigOption::CameraCompass:
+        return phrase({language.text("cfg_camera_compass"), on_off(settings.compass_enabled())});
     case ConfigOption::Braille:
         return phrase({language.text("cfg_braille"),
             settings.braille() == "auto" ? language.text("cfg_auto") : on_off(settings.braille() == "on")});

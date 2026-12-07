@@ -109,6 +109,8 @@ bool Settings::assign(Values& values, std::string_view key, std::string_view raw
         values.action_prompts = enabled(raw);
     } else if (key == "radar_autotrack") {
         values.radar_autotrack = enabled(raw);
+    } else if (key == "camera_compass") {
+        values.camera_compass = enabled(raw);
     } else if (key == "braille") {
         values.braille = mode(raw);
     } else if (key == "language") {
@@ -185,6 +187,8 @@ bool Settings::save(const std::filesystem::path& path, const Values& values)
               "action_prompts = " << on_off(values.action_prompts) << "\n\n"
               "# Radar auto-tracks a new objective by itself (on|off)\n"
               "radar_autotrack = " << on_off(values.radar_autotrack) << "\n\n"
+              "# Say the compass point the camera faces after turning it (on|off)\n"
+              "camera_compass = " << on_off(values.camera_compass) << "\n\n"
               "# Send everything spoken to a braille display too: auto "
               "(on if the screen reader supports it) | on | off\n"
               "braille = " << values.braille << "\n\n"

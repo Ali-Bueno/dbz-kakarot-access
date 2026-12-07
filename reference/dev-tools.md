@@ -57,7 +57,7 @@ without the game (it shares the pipe name, so not while a development game is ru
 | `census` | the Ctrl+F7 census text, without speaking or writing a file |
 | `find <Class> [limit]` | live instances of a class (short name), address + path |
 | `props <path or 0xaddr> [filter]` | reflected properties of one object with values, walking the class chain |
-| `pad <buttons…> [ms]` | hold controller buttons (a b x y up down left right start back lb rb lt rt l3 r3 lsup lsdown lsleft lsright), default 120 ms; the game reads pad input only while its window has focus |
+| `pad <buttons…> [ms]` | hold controller buttons (a b x y up down left right start back lb rb lt rt l3 r3 lsup lsdown lsleft lsright rsup rsdown rsleft rsright), default 120 ms; the game reads pad input only while its window has focus |
 | `stick <x> <y> [ms]` | hold the left stick (-1..1 each, y up), default 250 ms |
 | `route` | field guidance now: target, range, route status and reason, leg distance, beacon pan/forward relative to the camera |
 | `reload` / `host` | swap the core now / which core generation is running |

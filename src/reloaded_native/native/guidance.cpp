@@ -115,6 +115,56 @@ unsigned rounded_meters(double centimeters) noexcept
     return static_cast<unsigned>(std::min(meters, double{std::numeric_limits<unsigned>::max()}));
 }
 
+std::optional<double> compass_degrees(PlanarHeading heading) noexcept
+{
+    if (!std::isfinite(heading.x) || !std::isfinite(heading.y) || std::hypot(heading.x, heading.y) < 0.000001)
+        return std::nullopt;
+    // North is world -Y, east +X: the minimap pins the camera yaw to -90 when north-fixed.
+    const auto degrees = std::atan2(heading.x, -heading.y) * 180.0 / std::numbers::pi;
+    return degrees < 0 ? degrees + 360.0 : degrees;
+}
+
+CompassPoint compass_point(double degrees) noexcept
+{
+    constexpr double sector = 45.0;
+    const auto turns = std::fmod(std::floor(degrees / sector + 0.5), 8.0);
+    return static_cast<CompassPoint>(static_cast<int>(turns < 0 ? turns + 8.0 : turns));
+}
+
+std::optional<CompassPoint> CameraCompass::update(std::optional<PlanarHeading> camera, GuidanceTime now)
+{
+    // A camera that turns less than this between polls counts as settled.
+    constexpr double still_tolerance = 3.0;
+    constexpr auto settle = 300ms;
+    // Past half a sector: a camera resting on a boundary does not alternate names.
+    constexpr double hysteresis = 22.5 + 8.0;
+    const auto degrees = camera ? compass_degrees(*camera) : std::nullopt;
+    if (!degrees) {
+        reset();
+        return std::nullopt;
+    }
+    const auto gap = [](double a, double b) { return std::abs(std::remainder(a - b, 360.0)); };
+    if (!anchor_ || gap(*degrees, *anchor_) > still_tolerance) {
+        anchor_ = degrees;
+        still_since_ = now;
+    }
+    // Entering the field starts from where the camera already looks, silently.
+    if (!announced_) {
+        announced_ = compass_point(*degrees);
+        return std::nullopt;
+    }
+    if (now - still_since_ < settle) return std::nullopt;
+    if (gap(*degrees, static_cast<int>(*announced_) * 45.0) <= hysteresis) return std::nullopt;
+    announced_ = compass_point(*degrees);
+    return announced_;
+}
+
+void CameraCompass::reset() noexcept
+{
+    announced_.reset();
+    anchor_.reset();
+}
+
 void FieldGuidance::reset() noexcept
 {
     *this = {};

@@ -174,6 +174,33 @@ std::string help_line(Ui& ui)
     return {};
 }
 
+// What the game prints for the hovered area: up to three banners (Dragon Ball,
+// frenzy, villain, memorial spots) and the D medal counter, hidden when it has none.
+std::string area_status(const ReadContext& context, const ObjectRef& host)
+{
+    auto& ui = context.ui;
+    std::string status;
+    for (const auto member : {"Map_List_Info_00", "Map_List_Info_01", "Map_List_Info_02"}) {
+        const auto banner = ui.child(host, member);
+        if (ui.rendered(banner)) status = phrase({status, first_label(ui, banner, {"Txt00"})});
+    }
+    if (!ui.rendered(ui.child(host, "Pnl_Medal"))) return status;
+    const auto medals = first_label(ui, host, {"Txt_medal"});
+    if (medals.empty()) return status;
+    const auto name = context.language.text("cat_dmedal_plural");
+    if (const auto counts = fraction(medals))
+        return phrase({status, format(context.language.text("map_count_of"),
+                                      {name, std::to_string(counts->first), std::to_string(counts->second)})});
+    return phrase({status, name, medals});
+}
+
+// The news line scrolling across the top of the world map.
+std::string ticker(Ui& ui, const ObjectRef& host)
+{
+    const auto bar = ui.child(host, "Info_Log_Bar01");
+    return ui.rendered(bar) ? first_label(ui, bar, {"ScrText_Info"}) : std::string{};
+}
+
 // The overworld pause ring, by the same test the field menu reader uses to claim
 // it. The world map cannot be open under it: the ring has no map entry, and the
 // world map is reached only from the area map.
@@ -385,12 +412,10 @@ Focus MapMenu::read(const ReadContext& context)
     // materials that can be gathered. Its rows sit in a scroll box, all listed.
     if (const auto panel = ui.child(host.ref, "Map_World_Win"); ui.rendered(panel)) {
         std::string rows;
-        for (const auto prefix : {"Map_Win_List00_", "Map_Win_List01_"}) {
-            for (unsigned i = 0; i < 60; ++i) {
-                const auto row = ui.child(panel, prefix + std::string(i < 10 ? "0" : "") + std::to_string(i));
-                if (!row) break;
-                if (ui.rendered(row)) rows = phrase({rows, first_label(ui, row, {"Txt_Name"})});
-            }
+        for (unsigned i = 0; i < 60; ++i) {
+            const auto row = ui.child(panel, "Map_Win_List01_" + std::string(i < 10 ? "0" : "") + std::to_string(i));
+            if (!row) break;
+            if (ui.rendered(row)) rows = phrase({rows, first_label(ui, row, {"Txt_Name"})});
         }
         focus.screen = first_label(ui, panel, {"Txt_Cap00"});
         const auto none = ui.rendered(ui.child(panel, "Txt_None")) ? first_label(ui, panel, {"Txt_None"}) : std::string{};
@@ -406,8 +431,10 @@ Focus MapMenu::read(const ReadContext& context)
         auto spot = first_label(ui, host.ref, {"Txt_Name"});
         if (!spot.empty() && spot != name) name = phrase({name, spot});
     }
-    focus.item = name.empty() ? context.language.text("map_empty") : std::move(name);
-    focus.detail = help_line(ui);
+    const bool hovered = !name.empty();
+    focus.item = hovered ? std::move(name) : context.language.text("map_empty");
+    if (hovered) focus.value = area_status(context, host.ref);
+    focus.detail = phrase({ticker(ui, host.ref), help_line(ui)});
     view_ = {Kind::World, host.ref, focus.item, host.transient};
     return focus;
 }

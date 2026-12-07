@@ -4,7 +4,7 @@
 
 namespace kakarot::native {
 
-enum class Notice { Reward, Telop, QuestCard, Intro, Assault, BattleResult, Toast, FishResult, Count };
+enum class Notice { Reward, Telop, QuestCard, Intro, Place, Assault, BattleResult, Toast, FishResult, Count };
 
 class Notices {
 public:

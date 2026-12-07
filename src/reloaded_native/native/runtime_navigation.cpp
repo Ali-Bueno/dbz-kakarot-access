@@ -10,6 +10,13 @@
 namespace kakarot::native {
 namespace {
 
+std::string_view compass_key(CompassPoint point)
+{
+    constexpr std::array<std::string_view, 8> keys{"compass_n", "compass_ne", "compass_e", "compass_se",
+                                                   "compass_s", "compass_sw", "compass_w", "compass_nw"};
+    return keys[static_cast<std::size_t>(point)];
+}
+
 std::string meters(const Language& language, unsigned distance)
 {
     return format(language.text("nav_meters"), {std::to_string(distance)});
@@ -230,6 +237,8 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
         } else {
             route_stuck_spoken_ = false;
         }
+        const auto turned = settings_.compass_enabled() ? compass_.update(guidance.camera, context.now) : std::nullopt;
+        if (!settings_.compass_enabled()) compass_.reset();
         route_snapshot_ = RouteSnapshot{context.now, guidance.field, guidance.terrain,
             guidance.terrain ? std::string(guidance.terrain->reason) : std::string{}, navigation_.tracking()};
         if (!muted && !navigation_.picker_open()) {
@@ -251,6 +260,7 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                     else if (!terrain.orb_unavailable.empty()) key = "nav_guidance_orbs_unavailable";
                     if (!key.empty()) speech_.say(language_.text(key), false, true);
                 }
+                if (turned) speech_.say(language_.text(compass_key(*turned)), false, true);
                 if (guidance.tracking_started)
                     speech_.say(tracking(language_, *guidance.tracking_started), false);
                 if (guidance.side_objective_unavailable)

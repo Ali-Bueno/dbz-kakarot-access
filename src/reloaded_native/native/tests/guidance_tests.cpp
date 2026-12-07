@@ -368,6 +368,32 @@ void stuck_robot_is_put_back_on_the_route()
 
 }
 
+void compass_names_the_settled_camera_point()
+{
+    expect(compass_point(*compass_degrees(*heading_from_yaw(-90))) == CompassPoint::North, "yaw -90 is north");
+    expect(compass_point(*compass_degrees(*heading_from_yaw(0))) == CompassPoint::East, "yaw 0 is east");
+    expect(compass_point(*compass_degrees(*heading_from_yaw(90))) == CompassPoint::South, "yaw 90 is south");
+    expect(compass_point(*compass_degrees(*heading_from_yaw(180))) == CompassPoint::West, "yaw 180 is west");
+    expect(compass_point(*compass_degrees(*heading_from_yaw(-135))) == CompassPoint::NorthWest, "yaw -135 is north-west");
+    expect(compass_point(359.0) == CompassPoint::North && compass_point(337.0) == CompassPoint::NorthWest,
+           "sectors wrap around north");
+
+    CameraCompass compass;
+    const GuidanceTime start{};
+    expect(!compass.update(heading_from_yaw(-90), start), "entering the field is silent");
+    expect(!compass.update(heading_from_yaw(-60), start + 100ms), "a camera still turning is not named");
+    expect(!compass.update(heading_from_yaw(0), start + 200ms), "a camera still turning is not named");
+    expect(!compass.update(heading_from_yaw(0), start + 400ms), "the settle wait has not passed");
+    expect(compass.update(heading_from_yaw(1), start + 520ms) == CompassPoint::East, "a settled turn is named");
+    expect(!compass.update(heading_from_yaw(1), start + 900ms), "the same point is named once");
+    // Resting just past a boundary does not flip the name.
+    expect(!compass.update(heading_from_yaw(25), start + 1000ms), "a small drift is not a new point");
+    expect(!compass.update(heading_from_yaw(25), start + 1500ms), "hysteresis keeps the east name");
+    expect(!compass.update(std::nullopt, start + 1600ms), "leaving the field resets");
+    expect(!compass.update(heading_from_yaw(90), start + 1700ms), "re-entering is silent");
+    expect(!compass.update(heading_from_yaw(90), start + 2500ms), "and stays silent while unchanged");
+}
+
 int main()
 {
     try {
@@ -383,6 +409,7 @@ int main()
         car_does_not_turn_back_for_a_missed_booster();
         fallen_robot_is_put_back_at_once();
         fast_car_is_told_to_brake_for_a_close_turn();
+        compass_names_the_settled_camera_point();
         std::cout << "Field and race guidance fixtures passed.\n";
         return 0;
     } catch (const std::exception& error) {

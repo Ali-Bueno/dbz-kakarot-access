@@ -1905,6 +1905,7 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
         const auto manager = ui.at_path(ui.root(UiRoot::Hud), {"PlayerOwner", "PlayerCameraManager"});
         state.camera = heading(state.source, manager, WorldVector::CameraRotation);
     }
+    out.camera = state.camera;
     state.source.begin_marker_read(ui);
     const auto preempt = state.preempt_until && input.now < *state.preempt_until;
     if (state.enabled && !preempt) state.check_sweep_wait(ui);

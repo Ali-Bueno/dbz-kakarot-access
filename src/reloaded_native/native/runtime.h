@@ -130,6 +130,7 @@ private:
     std::optional<Clock::time_point> route_logged_at_;
     std::optional<Clock::time_point> route_planning_since_;
     bool route_stuck_spoken_{};
+    CameraCompass compass_;
     // Last field guidance frame, for the development pipe's `route` command.
     struct RouteSnapshot {
         Clock::time_point at;

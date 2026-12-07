@@ -17,6 +17,7 @@ public:
     bool descriptions_enabled() const { return values_.audio_descriptions; }
     bool action_prompts_enabled() const { return values_.action_prompts; }
     bool autotrack_enabled() const { return values_.radar_autotrack; }
+    bool compass_enabled() const { return values_.camera_compass; }
     std::string_view braille() const { return values_.braille; }
     std::string_view language() const { return values_.language; }
 
@@ -27,6 +28,7 @@ private:
         bool audio_descriptions = true;
         bool action_prompts = true;
         bool radar_autotrack = true;
+        bool camera_compass = true;
         std::string braille = "auto";
         std::string language = "auto";
     };

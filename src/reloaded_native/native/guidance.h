@@ -55,6 +55,25 @@ float behind_pitch(float forward) noexcept;
 CueCadence beacon_cadence(double centimeters) noexcept;
 unsigned rounded_meters(double centimeters) noexcept;
 
+// Eight compass points, clockwise. The game's maps draw world -Y as north.
+enum class CompassPoint { North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest };
+
+// Degrees clockwise from map north, in [0, 360).
+std::optional<double> compass_degrees(PlanarHeading heading) noexcept;
+CompassPoint compass_point(double degrees) noexcept;
+
+// Names the compass point the camera settles on after it turns into a new one.
+class CameraCompass {
+public:
+    std::optional<CompassPoint> update(std::optional<PlanarHeading> camera, GuidanceTime now);
+    void reset() noexcept;
+
+private:
+    std::optional<CompassPoint> announced_;
+    std::optional<double> anchor_;
+    GuidanceTime still_since_{};
+};
+
 enum class FieldTargetKind { QuestMarker, Destination, Pickup, GatheringArea, Interaction, Hunt };
 
 struct MarkerBounds {
