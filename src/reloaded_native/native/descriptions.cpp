@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace kakarot::native {
 namespace {
@@ -84,6 +85,9 @@ std::string DescriptionClock::advance(std::string_view scene, double seconds, bo
     }
     if (next_ == end_ || catalog[next_].seconds() > seconds) return {};
     const auto& cue = catalog[next_++];
+    char trace[96]{};
+    std::snprintf(trace, sizeof trace, " cue %.2f at %.2f", cue.seconds(), seconds);
+    trace_ = std::string(cue.scene) + trace + (dialogue ? " (subtitle on screen, skipped)" : "");
     if (dialogue) return {};
     const auto key = "ad_" + std::string(cue.scene) + "_" + std::to_string(cue.centiseconds);
     const auto text = language.text(key);

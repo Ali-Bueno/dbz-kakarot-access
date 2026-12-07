@@ -167,8 +167,9 @@ std::string character_name(std::string_view path)
     const auto first = path.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", start + 1);
     const auto token = path.substr(start + 1, first == std::string_view::npos ? first : first - start - 1);
     constexpr std::pair<std::string_view, std::string_view> names[] = {
+        // Romaji tokens: Krr = Kuririn (Krillin), Krn = Karin (Korin).
         {"Gok", "Goku"}, {"Ghn", "Gohan"}, {"Gtn", "Goten"}, {"Vgt", "Vegeta"}, {"Trk", "Trunks"},
-        {"Pcl", "Piccolo"}, {"Krn", "Krillin"}, {"Ymc", "Yamcha"}, {"Tsh", "Tien"},
+        {"Pcl", "Piccolo"}, {"Krr", "Krillin"}, {"Ymc", "Yamcha"}, {"Tsh", "Tien"},
         {"Coz", "Chiaotzu"}, {"Chi", "Chi-Chi"}, {"Brm", "Bulma"}, {"Vdl", "Videl"},
         {"Mrs", "Master Roshi"}, {"Mbo", "Majin Buu"}, {"Dbl", "Dabura"}, {"Bbd", "Babidi"},
         {"Spp", "Spopovich"}, {"Ymu", "Yamu"}, {"Ers", "Erasa"}, {"Frz", "Frieza"},
@@ -178,7 +179,7 @@ std::string character_name(std::string_view path)
         {"Ddr", "Dodoria"}, {"Zbn", "Zarbon"}, {"Apr", "Appule"}, {"Dnd", "Dende"},
         {"Nil", "Nail"}, {"Kbt", "Kibito"}, {"Kki", "King Kai"}, {"Kym", "King Yemma"},
         {"Mpp", "Mr. Popo"}, {"Mst", "Mr. Satan"}, {"Okg", "Ox-King"}, {"Oln", "Oolong"},
-        {"Lnc", "Launch"}, {"Yjr", "Yajirobe"}, {"Krr", "Korin"}, {"Upa", "Upa"}, {"Mrn", "Marron"},
+        {"Lnc", "Launch"}, {"Yjr", "Yajirobe"}, {"Krn", "Korin"}, {"Upa", "Upa"}, {"Mrn", "Marron"},
         {"Plf", "Pilaf"}, {"Mai", "Mai"}, {"Shu", "Shu"}, {"Bee", "Bee"}, {"Bbl", "Bubbles"},
         {"Geg", "Gregory"}, {"Srn", "Shenron"}, {"Tpp", "Mercenary Tao"}, {"Pui", "Pui Pui"},
         {"Ykn", "Yakon"}, {"Wis", "Whis"},

@@ -59,8 +59,9 @@ convey spatial orientation or immediate feedback, gameplay faithful to the origi
   turned out to have every one of the same bugs (2026-12-05).
 - **Known layout difference:** widget-class native fields sit at **Original + 0x38** on HD (pause cursor
   0x43c → 0x474, tips window 0x420 → 0x458, …). Branch on `ui.hd()` for the offset, not for the logic.
-  HD also reads back some identity fields empty (`speakerID`/`UniqueId` on QuestCharacters) and returns
-  the Mana movie clock as an 8-byte `FTimespan` — see STATUS.md for the list.
+  Property names can differ in case between editions (`speakerID` → `SpeakerId` on HD; FNames are
+  case-insensitive and member lookup follows that). HD returns the Mana movie clock as an 8-byte
+  `FTimespan` — see STATUS.md for the list.
 - The reflection layer (`src/reloaded_native/ue421.*`, `object_index.h`) walks GUObjectArray, reads
   properties by name through reflection and calls UFunctions; reads are SEH-guarded, so a freed object
   is a failed read, not a crash. Prefer reading by property name over raw offsets; when a raw offset is

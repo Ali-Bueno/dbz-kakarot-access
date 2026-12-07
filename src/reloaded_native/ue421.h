@@ -148,10 +148,20 @@ private:
     std::string pooled_name(std::uint32_t index) const;
     bool class_subobject(const ObjectHeader& header);
     void forget_leaf(std::uint32_t index);
+    // FNames compare case-insensitively, and the first spelling registered wins: the Original
+    // prints AT_CharacterBase's "speakerID", HD prints "SpeakerId". Member lookup follows the engine.
+    struct NameHash
+    {
+        std::size_t operator()(std::string_view text) const noexcept;
+    };
+    struct NameEqual
+    {
+        bool operator()(std::string_view a, std::string_view b) const noexcept;
+    };
     struct Layout
     {
         ObjectRef type;
-        std::unordered_map<std::string, Field> members;
+        std::unordered_map<std::string, Field, NameHash, NameEqual> members;
     };
     std::uintptr_t base_{};
     Edition edition_{};

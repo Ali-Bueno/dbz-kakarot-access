@@ -15,7 +15,7 @@ ad_C01_010_S070_GDM_25 = Goku y Gohan se reúnen con Krillin frente a Kame House
 ad_C01_010_S080_MOV_10400 = Píkoro flota sobre una cresta.
 ad_C01_020_S010_GDM_25 = Goku vuela en la Nube voladora y Píkoro va a su lado.
 ad_C01_020_S030_GDM_25 = Goku y Píkoro encaran a Raditz en el páramo rocoso.
-ad_C01_020_S040_MOV_13500 = Píkoro alza dos dedos y la energía se concentra en las puntas.
+ad_C01_020_S040_MOV_9600 = Píkoro alza dos dedos y la energía se concentra en las puntas.
 ad_C01_020_S040_MOV_15100 = Píkoro lanza el Makankosappo en espiral.
 
 # ---- Title-screen opening (C00_000_S000_MOV) ----------------------------------------

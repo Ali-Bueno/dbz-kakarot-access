@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <mutex>
 #include <utility>
 
 namespace kakarot::native {
@@ -12,6 +13,33 @@ namespace {
 
 using namespace std::chrono_literals;
 constexpr std::uint16_t pad_back = 0x2000; // XInput B.
+
+// Which program holds the foreground: executable and window class only, never a title.
+std::string foreground_owner()
+{
+    const auto window = GetForegroundWindow();
+    if (!window) return "no window";
+    DWORD id{};
+    GetWindowThreadProcessId(window, &id);
+    std::string owner = "process " + std::to_string(id);
+    if (const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id)) {
+        wchar_t path[MAX_PATH]{};
+        DWORD size = MAX_PATH;
+        if (QueryFullProcessImageNameW(process, 0, path, &size)) {
+            std::wstring_view name(path, size);
+            name.remove_prefix(name.find_last_of(L"\\/") + 1);
+            char narrow[MAX_PATH * 3]{};
+            const auto length = WideCharToMultiByte(CP_UTF8, 0, name.data(), static_cast<int>(name.size()),
+                                                    narrow, sizeof narrow, nullptr, nullptr);
+            if (length > 0) owner.assign(narrow, static_cast<std::size_t>(length));
+        }
+        CloseHandle(process);
+    }
+    char window_class[128]{};
+    if (GetClassNameA(window, window_class, sizeof window_class) > 0)
+        owner += " (" + std::string(window_class) + ")";
+    return owner;
+}
 
 bool key_down(int key)
 {
@@ -25,8 +53,11 @@ struct LogLine {
 
 void CALLBACK write_log(PTP_CALLBACK_INSTANCE, void* pending) noexcept
 {
+    // Pool callbacks run concurrently: unserialized appends tear lines into each other.
+    static std::mutex writing;
     const std::unique_ptr<LogLine> line(static_cast<LogLine*>(pending));
     try {
+        std::lock_guard lock(writing);
         std::ofstream file(line->path, std::ios::app | std::ios::binary);
         if (file) file << line->text << '\n';
     } catch (...) {
@@ -143,7 +174,12 @@ bool Runtime::ready() const
 
 void Runtime::log(std::string_view line)
 {
-    auto* pending = new LogLine{log_path_, std::string(line)};
+    SYSTEMTIME time{};
+    GetLocalTime(&time);
+    char stamp[16]{};
+    std::snprintf(stamp, sizeof stamp, "%02u:%02u:%02u.%03u ", unsigned{time.wHour}, unsigned{time.wMinute},
+                  unsigned{time.wSecond}, unsigned{time.wMilliseconds});
+    auto* pending = new LogLine{log_path_, stamp + std::string(line)};
     if (!TrySubmitThreadpoolCallback(&write_log, pending, nullptr)) delete pending;
 }
 
@@ -486,6 +522,8 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
             const bool combat = !field_visible && static_cast<bool>(ui_.first_on_screen("Battle_Hud_P_Main_C"));
             auto description = descriptions_.read(context, settings_.descriptions_enabled() && active != "loading",
                                                   subtitle, combat);
+            if (auto trace = descriptions_.take_trace(); !trace.empty())
+                log("[KakarotAccess.Reloaded] description " + trace);
             if (!description.empty()) speech_.say(std::move(description), false, true);
         });
     }
@@ -523,9 +561,13 @@ void Runtime::frame(bool foreground)
         foreground_ = foreground;
         speech_.set_foreground(foreground_);
         if (!foreground_) {
+            // Reading and speech pause without focus; a controller may still drive the game.
+            log("[KakarotAccess.Reloaded] game lost focus to " + foreground_owner() + "; reading paused");
+            focus_lost_ = true;
             controller_.sample(false);
             suspend();
         } else {
+            if (std::exchange(focus_lost_, false)) log("[KakarotAccess.Reloaded] game has focus again");
             // Start with the current levels so refocusing an already-held key
             // cannot trigger a reader action.
             read_keys();

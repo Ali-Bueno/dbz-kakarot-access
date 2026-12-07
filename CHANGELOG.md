@@ -2,6 +2,23 @@
 
 ---
 
+## 0.2.4 - 2026-12-07
+
+- **Characters in the radar's Characters list are named on the HD edition.** Most of them were just
+  called "character". Tested in the game at Kame House: it now says Bulma, Gohan, Krillin, Turtle.
+- **Mission ranks are read again** on the results screen (the S, A, B ranks and the numbers after a
+  battle like the first fight with Raditz). Not tested in the game yet.
+- **Krillin's emblem was called Korin, and Korin's was called Krillin.** Fixed.
+- **Raditz fight movie:** the descriptions of Goku grabbing Raditz's tail, Raditz collapsing, Goku
+  letting go and Raditz getting back up played much too late, when Gohan breaks out of the pod.
+  They now play when those things happen. If a subtitle is on screen at that moment, the description
+  is skipped so it doesn't talk over the dialogue. Not tested in the game yet.
+- **Better log for bug reports:** each line now has the time, lines no longer get mixed together,
+  and the log says when the game loses focus to another program. Still open: the rewards of Roshi's
+  magazine side quest were not read. Sending a log after a side quest's reward screen will help.
+
+---
+
 ## 0.2.3 - 2026-12-05
 
 - **Cliffs by the river near the start.** When there is no walking path nearby, the mod kept

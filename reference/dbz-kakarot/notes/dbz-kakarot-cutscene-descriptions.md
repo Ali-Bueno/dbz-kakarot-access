@@ -128,3 +128,17 @@ In-game testing must still confirm source detection, speech queue delay, actual
 voice duration, dialogue separation and clarity over effects. Test normal playback,
 skipping, replaying, toggling descriptions, and leaving/re-entering a scene.
 Do not describe offline timing checks as proof of native audibility.
+
+## C01_020_S040 retimed from frames (2026-12-06)
+
+Player report (HD): "the description for when Goku grabs Raditz's tail played when the pod breaks
+open". Cause: the catalog, not the clock. The voice tracks of `C01_020_S040_mov.usm` are almost
+continuous from 13.5 s to 104.4 s, and the tail beats (grip, collapse, let go, springs upright) had
+been packed into the 104.4–117 s silent gap, i.e. over the scouter/pod shots. Frames
+(`ffmpeg -i <usm> -vf "select=eq(n\,N)…,tile"`; input-side `-ss` does not seek in a USM) put them at
+29.5 s (hands on the tail), 41 s (Raditz down), 67.4 s (grip loosens), 72.1 s (Raditz back up);
+Piccolo charging at 96 s (the 135 s cue was over Raditz's ki blast); Gohan out of the pod at 113 s.
+Voice gaps: `ffmpeg -map 0:a:1 -af silencedetect=noise=-35dB:d=0.6`. The moved cues sit at the
+visual moment with no `before`, so the live subtitle gate may drop them. Other scenes were not
+re-audited against frames; a cue whose timing sits at the start of a long silent gap after a long
+dialogue run is the pattern to suspect.

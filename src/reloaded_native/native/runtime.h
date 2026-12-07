@@ -154,6 +154,7 @@ private:
     Clock::time_point world_probe_{};
     std::string language_source_;
     bool foreground_{};
+    bool focus_lost_{};
     bool reader_enabled_{true};
     bool controls_auto_{true};
     bool repeat_guide_{};

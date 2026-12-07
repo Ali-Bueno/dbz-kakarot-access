@@ -715,6 +715,23 @@ std::vector<Field> Unreal421::struct_fields(const ObjectRef& type)
     return result;
 }
 
+namespace {
+constexpr char fold(char c) noexcept { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+}
+
+std::size_t Unreal421::NameHash::operator()(std::string_view text) const noexcept
+{
+    std::size_t hash = 14695981039346656037ull;
+    for (const auto c : text) hash = (hash ^ static_cast<unsigned char>(fold(c))) * 1099511628211ull;
+    return hash;
+}
+
+bool Unreal421::NameEqual::operator()(std::string_view a, std::string_view b) const noexcept
+{
+    return a.size() == b.size() &&
+        std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) { return fold(x) == fold(y); });
+}
+
 std::optional<Field> Unreal421::field(const ObjectRef& type, std::string_view member)
 {
     auto node = type;

@@ -469,7 +469,7 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
             if (poi.label.empty()) poi.label = verified_name(id);
         }
         if (poi.label.empty() && ui.hd()) {
-            // HD: the id fields read back empty, but a placed NPC's object name is its id (Cpl002).
+            // Last resort: a placed NPC's object name can be its id (Cpl002).
             const auto id = ui.name(actor);
             poi.label = resolve(id);
             if (poi.label.empty()) poi.label = resolve(id + "A");

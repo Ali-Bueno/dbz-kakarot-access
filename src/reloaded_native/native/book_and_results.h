@@ -14,7 +14,6 @@ public:
         std::optional<float> index;
         std::optional<float> columns;
         std::optional<float> rows;
-        std::optional<float> alpha;
     };
     using AtlasReader = std::function<Atlas(Ui&, const ObjectRef&)>;
 

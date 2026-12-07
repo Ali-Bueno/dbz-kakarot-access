@@ -67,7 +67,6 @@ void scalar_parameters(Unreal421& engine, const ObjectRef& material, BookAndResu
         if (key == "num") slot = &atlas.index;
         else if (key == "columns") slot = &atlas.columns;
         else if (key == "rows") slot = &atlas.rows;
-        else if (key == "alpha") slot = &atlas.alpha;
         if (!slot || *slot) continue;
         const auto value = kakarot::read<float>(address + number->offset);
         if (value && std::isfinite(*value)) *slot = value;
@@ -76,8 +75,9 @@ void scalar_parameters(Unreal421& engine, const ObjectRef& material, BookAndResu
 
 std::optional<unsigned> atlas_slot(const BookAndResults::Atlas& atlas, unsigned expected, bool fallback)
 {
-    if (!atlas.dynamic || !atlas.index || !std::isfinite(*atlas.index) || *atlas.index < 0 ||
-        (atlas.alpha && *atlas.alpha <= 0)) return {};
+    // The atlas "Alpha" parameter is not opacity: every glyph inherits the template's 0
+    // (Ins_Rate_S/M, Ins_Num_Result02). Only the per-widget MID carries a real value.
+    if (!atlas.dynamic || !atlas.index || !std::isfinite(*atlas.index) || *atlas.index < 0) return {};
     if (atlas.columns && atlas.rows) {
         if (*atlas.columns < 1 || *atlas.rows < 1 ||
             std::abs(*atlas.columns * *atlas.rows - static_cast<float>(expected)) >= 0.01f) return {};
@@ -285,8 +285,9 @@ std::string BookAndResults::digits(Ui& ui, const ObjectRef& owner)
     std::vector<std::pair<unsigned, char>> digits;
     for (const auto& image : ui.children(owner, "Image_PercentageList")) {
         if (!ui.rendered(image)) continue;
+        // An image still on the shared template material is an undriven, transparent placeholder.
         const auto sample = atlas(ui, image);
-        if (sample.alpha && *sample.alpha <= 0) continue;
+        if (!sample.dynamic) continue;
         const auto digit = atlas_slot(sample, 10, false);
         if (!digit) return {};
         const auto name = ui.name(image);

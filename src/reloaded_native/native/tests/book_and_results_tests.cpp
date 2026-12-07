@@ -159,7 +159,7 @@ void results_queue_after_settle_and_sort_digits(const Language& language)
     const auto template_zero = ui.put(detail, "Image_00");
     material[one.index] = {true, 0.4f, 5.0f, 2.0f};
     material[two.index] = {true, 0.0f, 5.0f, 2.0f};
-    material[template_zero.index] = {false, 0.0f, 5.0f, 2.0f, 0.0f};
+    material[template_zero.index] = {false, 0.0f, 5.0f, 2.0f};
     ui.node(detail).arrays["Image_PercentageList"] = {two, one, template_zero};
     ui.node(detail).visible = false;
     const auto total = ui.put(screen, "UIQuestMainClearRank");
