@@ -216,6 +216,21 @@ std::optional<Evidence> action_point(WorldNavigationSource& source, Ui& ui, cons
     return Evidence{WorldPoiKind::Site, "cat_bonfire", {}};
 }
 
+// Town shopkeepers are QuestCharacters of a per-shop Blueprint (HD census 2026-12-08, West City:
+// Foodstuff01_Store_BP_C, Material01_Store_BP_C, Restaurant01_Store_BP_C, Information01_Store_BP_C).
+std::string_view shop_key(std::string_view kind)
+{
+    if (kind.find("_Store_BP") == kind.npos) return {};
+    constexpr std::pair<std::string_view, std::string_view> shops[]{
+        {"Foodstuff", "cat_food_shop"}, {"Material", "cat_material_shop"}, {"Restaurant", "cat_restaurant"},
+        {"Information", "cat_info_shop"}, {"Cooking", "cat_cooking_shop"},
+    };
+    for (const auto& [prefix, key] : shops) {
+        if (kind.starts_with(prefix)) return key;
+    }
+    return "radar_cat_shops";
+}
+
 std::optional<Evidence> teacher(WorldNavigationSource& source, Ui& ui, const ObjectRef& actor, bool quest)
 {
     if ((quest && ui.integer(actor, "CurrentHiddenType") != 0) ||
@@ -295,12 +310,19 @@ std::optional<Evidence> proof(WorldNavigationSource& source, Ui& ui, const Objec
     if (ui.integer(actor, "bHidden") != 0) return {};
 
     switch (bank) {
-    case Npcs:
-        if (ui.integer(actor, "CurrentHiddenType") == 0 && shown_mesh(source, ui, actor, "Mesh")) {
-            const auto talk = talk_component(source, ui, actor);
-            if (talk) return Evidence{WorldPoiKind::Npc, "cat_npc", talk};
-        }
-        return {};
+    case Npcs: {
+        if (ui.integer(actor, "CurrentHiddenType") != 0) return {};
+        // The game stops drawing a character a few hundred metres away (HD 2026-12-08: a West City
+        // shopkeeper at 330 m had bVisible 0), so a shop counts on its own hidden state alone.
+        const auto key = shop_key(ui.kind(actor));
+        if (key.empty() && !shown_mesh(source, ui, actor, "Mesh")) return {};
+        const auto talk = talk_component(source, ui, actor);
+        if (!key.empty()) return talk ? std::optional(Evidence{WorldPoiKind::Shop, key, talk}) : std::nullopt;
+        // A story character can have no talk component: Bulma in Capsule Corp at the start of the
+        // Frieza saga ("Talk to Bulma") is reached through the quest event (HD 2026-12-08,
+        // Npc004_02, AREA19_C02_EVT_MAIN_01002). Listed too, but only with a name (see read()).
+        return Evidence{WorldPoiKind::Npc, "cat_npc", talk};
+    }
     case Portals:
     case Navigators:
         if (ui.integer(actor, "bOpened") != 0 || !overlap(source, ui, actor, "InteractSphereComponent")) return {};
@@ -358,23 +380,26 @@ bool relevant(WorldPoiKind kind, std::size_t bank)
     case WorldPoiKind::Drone: return bank == Drones;
     case WorldPoiKind::Course: return bank == QuestTeachers || bank == TownTeachers;
     case WorldPoiKind::Fishing: return bank == FieldPoints || bank == FishSchools;
-    case WorldPoiKind::Shop: return bank == ActionPoints;
+    case WorldPoiKind::Shop: return bank == ActionPoints || bank == Npcs;
     }
     return false;
 }
 
 double range(WorldPoiKind kind, std::size_t bank)
 {
-    // Level-placed places: every loaded hunting ground, fishing spot and fish school is listed,
-    // so the player can find one from anywhere in the area (only the animals need to be near).
-    if (bank == TownTeachers || bank == FieldPoints || bank == FishSchools)
-        return std::numeric_limits<double>::infinity();
+    if (bank == TownTeachers) return std::numeric_limits<double>::infinity();
     switch (kind) {
     case WorldPoiKind::Medal:
     case WorldPoiKind::Site:
     case WorldPoiKind::Drone: return std::numeric_limits<double>::infinity();
+    // Places, not creatures: a shop, a hunting ground, a fishing spot or a fish school is listed
+    // up to 1 km away (what the player could spot from the air), not across the whole area
+    // (user, 2026-12-08). Animals and characters keep the local range.
+    case WorldPoiKind::Shop:
+    case WorldPoiKind::Fishing:
     case WorldPoiKind::Course:
     case WorldPoiKind::Mining: return map_range;
+    case WorldPoiKind::Hunt: return bank == FieldPoints ? map_range : local_range;
     default: return local_range;
     }
 }
@@ -467,7 +492,8 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
     WorldPoi poi{actor, *point, state->kind, {}, state->label_key, state->stateful, state->rare, {}, {}};
     poi.living = bank == Npcs || bank == QuestTeachers || bank == TownTeachers ||
         bank == Animals || bank == Enemies || bank == Drones;
-    if (bank == Npcs || state->recipe) {
+    // A shop is named by its kind ("food shop"), not by its clerk.
+    if ((bank == Npcs && state->kind == WorldPoiKind::Npc) || state->recipe) {
         const auto recipe = state->recipe ? resolve("Item_" + std::to_string(state->recipe) + "_Name") : std::string{};
         poi.label = resolve(ui.property_text(actor, "speakerID"));
         if (poi.label.empty()) poi.label = resolve(ui.property_text(state->detail, "m_SpeakerId"));
@@ -485,7 +511,8 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
         }
         if (state->recipe) poi.label = phrase({poi.label, recipe});
         // Original drops a nameless NPC; on HD it is listed by category ("character"), as Lua did.
-        else if (poi.label.empty() && !ui.hd()) return {};
+        // A character nobody can talk to is listed only by name (never as a bare "character").
+        else if (poi.label.empty() && (!ui.hd() || !state->detail)) return {};
     } else if (bank == Enemies) {
         poi.label = resolve(ui.property_text(actor, "speakerID"));
         if (poi.label.empty()) poi.label = resolve(ui.property_text(actor, "CharacterName"));

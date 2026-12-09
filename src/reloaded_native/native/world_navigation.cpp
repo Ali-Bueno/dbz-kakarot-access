@@ -1609,6 +1609,12 @@ struct WorldNavigation::Impl {
                             std::to_string(last - first);
             first = last;
         }
+        // The farthest icon the minimap itself draws: its reach around the player, for tuning ranges.
+        double reach = 0;
+        for (const auto& marker : markers) {
+            if (!marker.navi && marker.label.category != Category::DragonBalls) reach = std::max(reach, marker.distance);
+        }
+        open_summary += "; minimap reach " + std::to_string(static_cast<int>(reach / 100)) + " m";
         opened_by_pad = std::exchange(request_pad, false);
         moved_in_menu = false;
         update_focus(ui);

@@ -2,6 +2,23 @@
 
 ---
 
+## 0.2.8 - 2026-12-08
+
+- **Shops in towns.** The shopkeepers in towns (food shop, restaurant, material shop, information
+  store) were only listed within 300 metres, and the game stops drawing them before that, so towns
+  like Orange City looked empty. Now the radar's Shops category lists every shop up to 1 kilometre
+  away, by kind ("food shop", "restaurant"). Tested in the game in West City: four shops listed
+  instead of one.
+- **Story characters you talk to through the story.** Some characters, like Bulma in Capsule Corp at
+  the start of the Namek saga, are not ordinary talk characters, so the radar left them out. A
+  visible character with a name is now listed under Characters. Tested in the game: "Characters,
+  Bulma, 32 metres", and the radar tracks her.
+- **Distances.** Fish schools, hunting grounds and fishing spots are now listed up to 1 kilometre
+  away, not across the whole area, so you don't hear about places on the other side of the map.
+  Animals and characters stay at 300 metres.
+
+---
+
 ## 0.2.7 - 2026-12-08
 
 - **Fish schools in the radar.** Energetic fish, great energetic fish and fish eggs are caught by

@@ -245,15 +245,22 @@ void genuinely_present_named_characters()
         return id == "Npc_ex675" ? std::optional<std::string>{"Namekian Child"} : std::nullopt;
     });
     const auto current = scan(f, reader);
-    require(current.size() == 1 && current[0].actor == child && current[0].kind == WorldPoiKind::Npc &&
-            current[0].label == "Namekian Child" && current[0].living && resolves == 1,
-            "only the visible, present talkable NPC gets its localized talk speaker name");
+    const auto listed = [&](const ObjectRef& actor) {
+        return std::ranges::find_if(current, [&](const WorldPoi& poi) {
+            return poi.actor == actor && poi.kind == WorldPoiKind::Npc && poi.label == "Namekian Child" && poi.living;
+        }) != current.end();
+    };
+    // A named story character with no talk component is listed too: Bulma in Capsule Corp starts
+    // her conversation through the quest event (HD 2026-12-08).
+    require(current.size() == 2 && listed(child) && listed(item) && resolves <= 2,
+            "only visible, present NPCs in this world are listed, by their localized speaker name");
     const auto rev = reader.revision();
     f.node(child_mesh).integer["bHiddenInGame"] = 1;
     require(!reader.revalidate(f, f, f.world(), child, WorldPoiKind::Npc, player),
             "the previous NPC cannot be selected after its mesh is hidden");
-    require(reader.update(f, f, f.world(), player, 150ms + GuidanceTime{}).empty() &&
-            reader.revision() > rev, "a dropped positive visibility check removes the published row immediately");
+    const auto after = reader.update(f, f, f.world(), player, 150ms + GuidanceTime{});
+    require(after.size() == 1 && after[0].actor == item && reader.revision() > rev,
+            "a dropped positive visibility check removes the published row immediately");
 }
 
 void visible_pickups_and_enabled_exits()
