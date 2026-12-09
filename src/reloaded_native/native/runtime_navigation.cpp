@@ -58,6 +58,9 @@ std::string target_label(const Language& language, const RadarFocus& focus)
 {
     auto label = !focus.resolved_label.empty() ? focus.resolved_label :
         language.text(focus.label_key.empty() ? "nav_other" : focus.label_key);
+    // A fish school is named by its catch; say what it is first so it is not taken for a rod spot.
+    if (focus.label_key == "cat_fish_school" && !focus.resolved_label.empty())
+        label = phrase({language.text(focus.label_key), label});
     if (focus.rare) label = format(language.text("animal_rare_fmt"), {label});
     if (focus.level) label = phrase({label, format(language.text("nav_level"), {std::to_string(*focus.level)})});
     return label;
@@ -322,6 +325,9 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
     else if (keys & Right) command = RadarCommand::NextCategory;
     const auto picker = navigation_.picker(context.ui, {context.now, pad, command, muted,
         controller_.pad_hooked(), controller_.keyboard_hooked()});
+    if (!picker.summary.empty() || picker.notice == RadarNotice::Empty)
+        log("[KakarotAccess.Reloaded] radar picker opened: " +
+            (picker.summary.empty() ? std::string("nothing listed") : picker.summary));
     controller_.block_pad(picker.lease_pad ? 125 : 0);
     // The poll sees a closing key (Enter, Escape, V) before the game pumps its
     // WM_KEYDOWN, so keep filtering until that key is released; otherwise the

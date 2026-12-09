@@ -217,6 +217,7 @@ cat_npc = 角色
 cat_course_teacher = 烹饪老师
 cat_companion = 同伴
 cat_fishing = 钓鱼点
+cat_fish_school = 鱼群
 cat_collect = 采集点
 cook_unknown = 尚未学会的食谱
 cat_hunt = 猎物

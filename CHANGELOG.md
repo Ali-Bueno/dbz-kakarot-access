@@ -2,6 +2,24 @@
 
 ---
 
+## 0.2.7 - 2026-12-08
+
+- **Fish schools in the radar.** Energetic fish, great energetic fish and fish eggs are caught by
+  diving into the water under the birds that circle above it. These spots are now listed in the
+  radar's Fishing category as "fish school", with the fish you can get there, at any distance in the
+  area. Every school in an area has the same list, so any of them can give a great energetic fish.
+  Tested in the game (listing and tracking); arriving under water not tested yet.
+- **Hunting grounds guide you properly.** When you tracked a hunting ground (not an animal), the mod
+  treated it like an animal: it beeped in a straight line to the middle of the area, with no route,
+  and never said you had arrived. Now it finds a route, tells you when you reach the area, and the
+  animals nearby show up in the Hunt category. Hunting grounds and fishing spots are no longer
+  limited to 300 metres. Not tested in the game yet.
+- **Better logs for the radar.** Each time you open the radar, the log notes which categories it
+  listed and how many entries each had. If a town seems empty or a character can't be found, send
+  the log: it shows what the radar saw.
+
+---
+
 ## 0.2.6 - 2026-12-07
 
 - **Camera compass.** When you turn the camera and it settles, the mod says which way it faces:

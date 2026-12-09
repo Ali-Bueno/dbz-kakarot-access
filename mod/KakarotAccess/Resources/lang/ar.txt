@@ -217,6 +217,7 @@ cat_npc = شخصية
 cat_course_teacher = معلم الطبخ
 cat_companion = رفيق
 cat_fishing = موقع صيد السمك
+cat_fish_school = سرب أسماك
 cat_collect = نقطة جمع
 cook_unknown = وصفة لم تُتعلَّم بعد
 cat_hunt = فريسة

@@ -74,6 +74,8 @@ struct RadarPickerResponse {
     std::optional<RadarFocus> focus;
     bool lease_pad{};
     bool lease_keyboard{};
+    // Set when the picker opens: each listed group and its row count, for the log.
+    std::string summary;
 };
 
 struct RaceTimerReading {

@@ -886,7 +886,7 @@ void cold_picker_can_wait_four_seconds_for_a_live_catalog()
 void owned_field_points_are_trackable_without_becoming_combat_actors()
 {
     Fixture ui;
-    ui.setup_field();
+    const auto map = ui.setup_field();
     const auto add_field_point = [&](unsigned type, WorldPoint position, bool active = true) {
         const auto actor = ui.make("Actor");
         const auto part = ui.make("FieldPointComponent");
@@ -901,6 +901,8 @@ void owned_field_points_are_trackable_without_becoming_combat_actors()
     const auto hunt = add_field_point(3, {3500, 1000, 0});
     const auto fishing = add_field_point(1, {4000, 1000, 0});
     add_field_point(1, {1500, 1000, 0}, false);
+    // 590 m away: past the 300 m range of a live animal, still a place the player can head for.
+    add_field_point(3, {60000, 1000, 0});
     ui.lock_target = hunt;
     WorldNavigation nav(ui);
     WorldNavigationObservation world{.gameplay = true};
@@ -908,8 +910,9 @@ void owned_field_points_are_trackable_without_becoming_combat_actors()
     warm_picker(nav, ui, world);
     RadarPickerInput input{.now = world.now, .keyboard = RadarCommand::Toggle, .can_block_keyboard = true};
     auto item = nav.picker(ui, input);
-    check(item.focus && item.focus->identity == hunt.generation && item.focus->category_key == "radar_cat_hunt",
-          "a shown dinosaur field point appears under Hunt without a minimap icon");
+    check(item.focus && item.focus->identity == hunt.generation && item.focus->category_key == "radar_cat_hunt" &&
+          item.focus->count == 2,
+          "shown hunting grounds appear under Hunt without a minimap icon, far ones included");
     input.keyboard = RadarCommand::NextCategory;
     item = nav.picker(ui, input);
     check(item.focus && item.focus->identity == fishing.generation && item.focus->category_key == "radar_cat_fishing" &&
@@ -924,6 +927,10 @@ void owned_field_points_are_trackable_without_becoming_combat_actors()
     check(event.field.cue && event.field.cue->sound == GuidanceSound::Beacon && !notice(event, FieldNotice::OnTarget) &&
           event.stealth_key.empty() && !event.aiming_at,
           "a hunt locator gives directional guidance without claiming a living reticle, facing, or aim lock");
+    ui.node(ui.node(map).children.at("PlayerIns")).vectors[WorldVector::ActorLocation] = {3300, 1000, 0};
+    world.now += 300ms;
+    check(notice(nav.observe(ui, world), FieldNotice::ArrivedArea),
+          "reaching a hunting ground announces the area instead of stalking it forever");
 }
 
 void combat_cues_require_an_actor_and_keep_their_own_cadence()

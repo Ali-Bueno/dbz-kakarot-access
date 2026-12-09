@@ -217,6 +217,7 @@ cat_npc = персонаж
 cat_course_teacher = учитель кулинарии
 cat_companion = спутник
 cat_fishing = место рыбалки
+cat_fish_school = косяк рыбы
 cat_collect = точка сбора
 cook_unknown = рецепт ещё не изучен
 cat_hunt = добыча

@@ -8,7 +8,7 @@
 ## Identity
 
 - **Runtime:** native C++ DLL (`src/reloaded_native`) loaded by Reloaded-II 1.30.3 through `KakarotAccess-Launcher.exe`; PRISM speech. Original (UE4.21) and HD (UE4.27, `dlc\Remaster`) from one package.
-- **Released:** v0.2.6 (2026-12-07). Players install with the mod-installer; links point at `/releases/latest`.
+- **Released:** v0.2.7 (2026-12-08). Players install with the mod-installer; links point at `/releases/latest`.
 - **Installed in the dev game (2026-12-05):** the development host `0.2.1-hot.*` (`python tools/dev/kak.py install`): hot-swappable core + pipe, see [dev tools](reference/dev-tools.md). **Verified in the game 2026-12-05 on both editions** (by the assistant, title menu): `status`/`screen`/`census`/`find`/`props`/`speech` answer, `pad down`/`up` moves the title menu and the reader speaks it, a file-change swap (Original) and `reload` (HD) bring readers back after ~14 s of index warm-up. HD boot notices and intro audio descriptions spoke.
 - **Game folder:** `D:\games\steam\steamapps\common\DRAGON BALL Z KAKAROT`. UE4SS leftovers removed 2026-12-05; the header/object dumps moved to `code/dumps/original/`.
 
@@ -58,7 +58,10 @@
 - Known issue (intermittent, seen twice): after some loads the radar picker lists only the Exits category, so Left/Right repeat the same line. Restarting the game fixed it; the minimap marker lists read fine in the working session (`MapNaviIconList`=10, `MapIconList`=65). Not yet reproduced with diagnostics.
 - Known gap: the race receptionist's reward rows (`Mgame_Win00_C`) render text no getter returns.
 - `KAKAROT_SPEECH_TRANSCRIPT=1` logs every spoken line as `speech: said…` for unattended testing.
-
+- 2026-12-08, player report on v0.2.5 (HD, English; two logs, Frieza saga start), **released in v0.2.7**:
+  - **Fish schools** (energetic / great / golden energetic fish, fish eggs: dive under the circling birds) are `SmallFishSpawnVolume` (no taken state; `ItemTableComponent` → `LotterySmallFishItemsTable`). New POI bank, listed under Fishing, uncapped: "Fishing, fish school, Fish eggs, Quality fish eggs, Energetic fish, Great energetic fish, 1 of 12, 1150 m". Every school in Area02 has the same lottery list. **Verified live on HD 2026-12-08** (Kame House save: 12 schools, names read, tracking works; arrival under water not played).
+  - **Hunting grounds** (minimap icon 7 / FieldPoint type 3, not a live animal) were treated as an animal: no terrain route and never an arrival ("guides me to the wrong spot"). They now route like a destination and announce arrival as an area; only a live animal is stalked. FieldPoint hunting/fishing spots are no longer capped at 300 m. Unit test only. Area02 has no `FieldPointComponent` at all on HD, so hunting grounds there come only from the minimap icon pool (`MapIconList`, 65 slots); whether far hunting icons stay in that pool is **unknown**.
+  - **Orange City "no NPCs or shops"** and **Bulma not found at Capsule Corp**: not reproduced (the dev save is chapter 1). Townsfolk (`AT_MobBase`) are deliberately not listed except course teachers; shops come only from minimap icons (1/2/3/58…) and two unattended-store blueprints. Live `ATMapIconComponent` exists on store actors (`Restaurant01_Store_BP`, `Information01_Store_BP`, `MapIconType`, `bShowMapIcon`): a candidate uncapped shop source. The log now writes `radar picker opened: <group> <count>, …` each time the picker opens; the next player log answers what was listed.
 
 ## Open requests from the UE4SS era (not yet checked on the native mod)
 

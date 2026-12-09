@@ -13,7 +13,8 @@ namespace {
 using namespace std::chrono_literals;
 
 enum Bank : std::size_t { Npcs, Doors, Portals, Navigators, Pickups, Memories, Animals, Enemies, Drones,
-                          FieldPoints, WindRoads, ActionPoints, QuestTeachers, TownTeachers, FruitTrees };
+                          FieldPoints, WindRoads, ActionPoints, QuestTeachers, TownTeachers, FruitTrees,
+                          FishSchools };
 
 struct ActorClass {
     std::string_view index;
@@ -38,6 +39,9 @@ constexpr std::array classes{
     // Fruit trees (apples and the like): shaking one drops the fruit as pickups. Not an
     // AccessPointItemBase, so the pickup bank never saw them (HD census 2026-12-05: 23 in Area03).
     ActorClass{"SpawnerFruitVolume", "/Script/AT.SpawnerFruitVolume"},
+    // Energetic fish and fish eggs: a school under circling birds that the player dives into.
+    // A volume with an item table (AT.hpp ASmallFishSpawnVolume), no taken state.
+    ActorClass{"SmallFishSpawnVolume", "/Script/AT.SmallFishSpawnVolume"},
 };
 
 constexpr std::string_view actor_type = "/Script/Engine.Actor";
@@ -287,6 +291,7 @@ std::optional<Evidence> proof(WorldNavigationSource& source, Ui& ui, const Objec
     }
     // A volume actor is hidden by design; the tree it spawns fruit from is what the player sees.
     if (bank == FruitTrees) return Evidence{WorldPoiKind::Pickup, "cat_collect", {}};
+    if (bank == FishSchools) return Evidence{WorldPoiKind::Fishing, "cat_fish_school", {}};
     if (ui.integer(actor, "bHidden") != 0) return {};
 
     switch (bank) {
@@ -352,7 +357,7 @@ bool relevant(WorldPoiKind kind, std::size_t bank)
     case WorldPoiKind::Villainous: return bank == Enemies;
     case WorldPoiKind::Drone: return bank == Drones;
     case WorldPoiKind::Course: return bank == QuestTeachers || bank == TownTeachers;
-    case WorldPoiKind::Fishing: return bank == FieldPoints;
+    case WorldPoiKind::Fishing: return bank == FieldPoints || bank == FishSchools;
     case WorldPoiKind::Shop: return bank == ActionPoints;
     }
     return false;
@@ -360,7 +365,10 @@ bool relevant(WorldPoiKind kind, std::size_t bank)
 
 double range(WorldPoiKind kind, std::size_t bank)
 {
-    if (bank == TownTeachers) return std::numeric_limits<double>::infinity();
+    // Level-placed places: every loaded hunting ground, fishing spot and fish school is listed,
+    // so the player can find one from anywhere in the area (only the animals need to be near).
+    if (bank == TownTeachers || bank == FieldPoints || bank == FishSchools)
+        return std::numeric_limits<double>::infinity();
     switch (kind) {
     case WorldPoiKind::Medal:
     case WorldPoiKind::Site:
@@ -497,6 +505,9 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
         poi.label = resolve(ui.property_text(actor, "SelectableWindowTitleId"));
         if (poi.label.empty()) poi.label = resolve(ui.property_text(actor, "NotifyMessageId"));
         if (poi.label.size() > 120) poi.label.clear();
+    } else if (bank == FishSchools) {
+        poi.drop_names = source.drop_names(ui, actor, false);
+        for (const auto& name : poi.drop_names) poi.label = poi.label.empty() ? name : poi.label + ", " + name;
     } else if (bank == Pickups || bank == Animals) {
         poi.drop_names = source.drop_names(ui, actor, bank == Animals);
         if (bank == Pickups && !poi.drop_names.empty() && poi.label_key != "cat_ore_rare")

@@ -217,6 +217,7 @@ cat_npc = Charakter
 cat_course_teacher = Kochlehrer
 cat_companion = Begleiter
 cat_fishing = Angelplatz
+cat_fish_school = Fischschwarm
 cat_collect = Sammelpunkt
 cook_unknown = Rezept noch nicht gelernt
 cat_hunt = Beute

@@ -170,6 +170,7 @@ cat_npc = character
 cat_course_teacher = cooking teacher
 cat_companion = companion
 cat_fishing = fishing spot
+cat_fish_school = fish school
 cat_collect = gathering point
 cook_unknown = recipe not learned yet
 cat_hunt = prey

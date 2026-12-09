@@ -217,6 +217,7 @@ cat_npc = キャラクター
 cat_course_teacher = 料理の先生
 cat_companion = 仲間
 cat_fishing = 釣りスポット
+cat_fish_school = 魚の群れ
 cat_collect = 採取ポイント
 cook_unknown = まだ習得していないレシピ
 cat_hunt = 獲物

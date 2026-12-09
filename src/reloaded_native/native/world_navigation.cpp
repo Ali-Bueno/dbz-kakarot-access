@@ -698,8 +698,13 @@ FieldTargetKind approach_kind(const VisibleMarker& marker, bool manual, bool int
     const auto group = marker.label.category;
     if (interaction) return FieldTargetKind::Interaction;
     if (group == Category::Quests) return FieldTargetKind::QuestMarker;
-    if (group == Category::Hunt) return FieldTargetKind::Hunt;
-    if (group == Category::Gathering && !marker.stateful) return FieldTargetKind::GatheringArea;
+    // Only a live animal is stalked. A hunting ground (its field icon or minimap marker) is
+    // an area: route to it and announce arrival, then the animals in it become targets.
+    if (group == Category::Hunt && marker.living) return FieldTargetKind::Hunt;
+    // A fish school (the birds circle above it) is a volume of water, not a spot to stand on.
+    if ((group == Category::Gathering || group == Category::Hunt || marker.label.key == "cat_fish_school") &&
+        !marker.stateful)
+        return FieldTargetKind::GatheringArea;
     if (manual && (group == Category::Collectibles || group == Category::Medals || group == Category::DragonBalls ||
                    ((group == Category::Gathering || group == Category::Mining) && marker.stateful)))
         return FieldTargetKind::Pickup;
@@ -1111,7 +1116,7 @@ struct WorldNavigation::Impl {
     {
         if (!route_enabled || !terrain || !target || opened || guidance.interaction_ready ||
             target->label.category == Category::Enemies ||
-            (target->label.category == Category::Hunt && !walk_to_hunt)) {
+            (target->label.category == Category::Hunt && target->living && !walk_to_hunt)) {
             release_route();
             return;
         }
@@ -1288,6 +1293,9 @@ struct WorldNavigation::Impl {
         live->display_name = marker.display_name;
         return live;
     }
+
+    std::string open_summary;
+    bool summary_pending{};
 
     void queue_sweep(Category category)
     {
@@ -1590,6 +1598,17 @@ struct WorldNavigation::Impl {
             });
         }
         opened = true;
+        open_summary.clear();
+        summary_pending = true;
+        for (std::size_t first = 0; first < menu.size();) {
+            const auto group = menu[first].label.category;
+            auto last = first;
+            while (last < menu.size() && menu[last].label.category == group) ++last;
+            if (!open_summary.empty()) open_summary += ", ";
+            open_summary += std::string(category_keys[static_cast<unsigned>(group)].substr(10)) + " " +
+                            std::to_string(last - first);
+            first = last;
+        }
         opened_by_pad = std::exchange(request_pad, false);
         moved_in_menu = false;
         update_focus(ui);
@@ -2198,6 +2217,7 @@ RadarPickerResponse WorldNavigation::picker(Ui& ui, const RadarPickerInput& inpu
     out.lease_pad = usable_pad && (state.opened || state.draining);
     out.lease_keyboard = input.can_block_keyboard && (state.opened || (state.open_requested && !state.request_pad));
     if (state.opened) out.focus = state.focus;
+    if (std::exchange(state.summary_pending, false)) out.summary = state.open_summary;
     return out;
 }
 
