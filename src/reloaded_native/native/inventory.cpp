@@ -71,19 +71,64 @@ std::string paint_text(Ui& ui, const ObjectRef& owner, std::uint32_t offset,
     return ui.property_text(text, "Text");
 }
 
-std::string copy_list_line(Ui& ui, const ObjectRef& widget, Focus& focus)
+// EWishSelectState: choosing among the wish slots, or picking a wish from the list.
+constexpr std::int64_t wish_picking = 2;
+// EDragonBallBtnWishState: every slot is filled and the summon button can be reached.
+constexpr std::int64_t summon_available = 3;
+
+Focus wish_list(const ReadContext& context, const ObjectRef& host)
 {
-    const auto index = ui.cursor(widget, "GetSelectValue");
-    if (!index || *index < 0) return {};
-    const auto rows = ui.children(widget, "ListPlateCtn");
-    if (static_cast<std::size_t>(*index) >= rows.size()) return {};
-    const auto& row = rows[*index];
-    if (!ui.rendered(row)) return {};
-    auto text = ui.first_text(row, {"TxtName", "Txt_List"});
-    if (text.empty()) return {};
+    auto& ui = context.ui;
+    const auto list = ui.child(host, "UICmn00MenuList");
+    Focus focus{host};
+    const auto index = ui.cursor(list, "GetSelectValue");
+    if (!index || *index < 0) return focus;
+    const auto row = ui.list_plate(list, *index);
+    focus.item = ui.first_text(row, {"TxtName", "Txt_List"});
+    if (focus.item.empty()) return focus;
+    focus.screen = phrase({context.language.start_list(1), ui.first_text(list, {"TxtTitle"})});
     focus.value = ui.first_text(row, {"TxtNum", "Txt_Num"});
-    focus.selection_key = std::to_string(*index);
-    return text;
+    // The game refuses a one-time wish it already granted and marks it with this icon.
+    if (ui.rendered(ui.child(row, "WL_Icon_ClearS")))
+        focus.value = phrase({focus.value, context.language.text("wish_granted")});
+    focus.detail = ui.first_text(host, {"TexDetail"});
+    focus.selection_key = "wish/" + std::to_string(*index);
+    return focus;
+}
+
+Focus wish_slots(const ReadContext& context, const ObjectRef& host)
+{
+    auto& ui = context.ui;
+    Focus focus{host};
+    const auto screen = phrase({context.language.start_list(1), ui.first_text(host, {"Txt_Title"})});
+    const auto button = ui.child(host, "Start_Db_Btn_Wish");
+    const auto summon = ui.first_text(button, {"Txt_Btn_Wish"});
+    std::vector<std::string> wishes;
+    std::optional<std::size_t> selected;
+    for (const auto& bar : ui.children(host, "DragonBallMenuBarList")) {
+        auto wish = ui.first_text(bar, {"TexWish"});
+        if (wish.empty()) continue;
+        if (ui.rendered(ui.child(bar, "Pnl_Curs_All"))) selected = wishes.size();
+        wishes.push_back(std::move(wish));
+    }
+    if (!summon.empty() && ui.rendered(ui.child(button, "Pnl_Curs_All"))) {
+        focus.screen = screen;
+        focus.item = summon;
+        for (const auto& wish : wishes) focus.detail = phrase({focus.detail, wish});
+        focus.selection_key = "summon";
+        return focus;
+    }
+    if (!selected) return focus;
+    focus.screen = screen;
+    focus.item = wishes[*selected];
+    if (wishes.size() > 1)
+        focus.value = format(context.language.text("gauge_fmt"),
+                             {std::to_string(*selected + 1), std::to_string(wishes.size())});
+    focus.detail = ui.first_text(host, {"TexDetail"});
+    if (!summon.empty() && ui.integer(button, "MyDragonBallBtnWishState") == summon_available)
+        focus.detail = phrase({focus.detail, format(context.language.text("wish_ready"), {summon})});
+    focus.selection_key = "slot/" + std::to_string(*selected);
+    return focus;
 }
 
 // Each supported Shipping executable is matched by hash at startup. Read
@@ -221,11 +266,11 @@ Focus Inventory::dragon_balls(const ReadContext& context)
     auto& ui = context.ui;
     const auto host = ui.first_on_screen("AT_UIStartDragonBallMenu");
     if (!host) return {};
-    const auto list = ui.child(host, "UICmn00MenuList");
-    Focus focus{host};
-    focus.item = copy_list_line(ui, list, focus);
+    auto focus = ui.integer(host, "WishSelectState") == wish_picking
+        ? wish_list(context, host) : wish_slots(context, host);
+    if (!focus.item.empty()) return focus;
     // Without enough balls the screen shows only its status message.
-    if (focus.item.empty()) focus.item = ui.first_text(host, {"Txt_Msg00"});
+    focus.item = ui.first_text(host, {"Txt_Msg00"});
     if (!focus.item.empty()) focus.screen = context.language.start_list(1);
     return focus;
 }

@@ -498,10 +498,9 @@ Focus CharacterMenus::skill_custom(const ReadContext& context)
     }
     if (list_moved) palette_assigning_ = true;
     if (palette_assigning_) {
-        const auto rows = ui.children(list, "ListPlateCtn");
-        if (!index || *index < 0 || static_cast<std::size_t>(*index) >= rows.size()) return focus;
-        const auto row = rows[static_cast<std::size_t>(*index)];
-        if (!ui.rendered(row)) return focus;
+        if (!index || *index < 0) return focus;
+        const auto row = ui.list_plate(list, *index);
+        if (!row) return focus;
         focus.item = one_line(ui, row, {"TxtName", "Txt_List"});
         if (focus.item.empty() || dashes(speak_text(focus.item))) return Focus{host};
         focus.screen = context.language.text("skill_assign");

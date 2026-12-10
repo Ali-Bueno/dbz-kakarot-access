@@ -2,6 +2,22 @@
 
 ---
 
+## 0.2.10 - 2026-12-10
+
+These changes pass the automatic tests, but have not been confirmed in the game yet. If you are about
+to make a wish, keep a save from before it.
+
+- **Wrong wish.** When the wish list had more than seven wishes and scrolled, the mod could read the
+  wish next to the one under the cursor, so you could hear "Z Orbs" and get another wish. Now it
+  reads the one you are really on, with its description, and says if it was already granted.
+- **Summoning Shenron.** The menu that comes up after choosing a wish was not read. Now you hear the
+  wish slots, and when they are all filled the mod tells you to move down to the summon button. That
+  button repeats the wishes you chose before you confirm.
+- **Other long lists.** The same wrong row could be read when assigning Super Attacks to the palette
+  and in some shops. Fixed too.
+
+---
+
 ## 0.2.9 - 2026-12-10
 
 These changes pass the automatic tests, but none has been confirmed in the game yet, so tell us what

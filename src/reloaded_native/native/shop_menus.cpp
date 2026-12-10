@@ -116,9 +116,7 @@ Selection selected(Ui& ui, const ObjectRef& list)
     const auto marked = painted_marker(ui, rows, {"Ins_Cursor_Fad", "WL_Ins_Cursor_Fad",
                                                   "Border_Cursor", "CursorFade", "SelectCursor"});
     if (marked) return {marked, index};
-    if (index && static_cast<std::size_t>(*index) < rows.size() && ui.rendered(rows[*index]))
-        return {rows[*index], index};
-    return {{}, index};
+    return {index ? ui.list_plate(list, *index) : ObjectRef{}, index};
 }
 
 std::string selection_key(const Selection& selection)

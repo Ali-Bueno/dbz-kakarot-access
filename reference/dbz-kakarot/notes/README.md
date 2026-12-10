@@ -30,6 +30,7 @@ notes are the evidence behind them.
 | [Input icons reference](dbz-kakarot-input-icons-ref.md) | The inline `<inputicon>` / KeyConfig glyph system |
 | [Soul emblem names](dbz-kakarot-soul-emblem-names.md) | Portrait code to character, checked against the decoded portraits |
 | [NPC names](dbz-kakarot-npc-names.md) | The resolver: feed `GetCharacterName` the **speakerID**, not the bare code — localized names for everyone |
+| [Wish menu and scrolling lists](dbz-kakarot-wish-menu.md) | `GetSelectValue` is absolute, `ListPlateCtn` is only the rows in view; wish slots, list and summon button |
 | [Item names](dbz-kakarot-item-names.md) | Naming collectibles / Dragon Balls: the chain is mapped, the last hop is untested |
 | [Reloaded-II port evaluation](reloaded-port-evaluation.md) | Moving off UE4SS: what buu420 published (no Kakarot port; Sparking Instinct is native C++ via Reloaded-II, no license), what carries over, suggested path |
 | [SparkingZero reference scope](sparkingzero-reference-scope.md) | Reuse its bridge only — not its hooking/polling design; and why its adapter-free menu architecture cannot work on this game's empty UI base classes |

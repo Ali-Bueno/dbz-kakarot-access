@@ -63,6 +63,8 @@ public:
     ObjectRef first_on_screen(std::string_view name);
     std::string visible_text(const ObjectRef& widget);
     std::string first_text(const ObjectRef& owner, std::initializer_list<std::string_view> names);
+    // The drawn row of a scrolling menu list (AT_UIMenuListBase00) for an absolute selection.
+    ObjectRef list_plate(const ObjectRef& list, std::int32_t index);
 };
 
 class UnrealUi final : public Ui {

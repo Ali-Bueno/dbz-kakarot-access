@@ -270,6 +270,22 @@ std::string Ui::first_text(const ObjectRef& owner, std::initializer_list<std::st
     return {};
 }
 
+ObjectRef Ui::list_plate(const ObjectRef& list, std::int32_t index)
+{
+    // GetSelectValue returns this member (Original thunk 0x14179bb50); the next one is the first
+    // row in view, and the list paints select - top (0x1415d0f60).
+    const std::uint32_t select_offset = hd() ? 0x4c8 : 0x490;
+    const std::uint32_t top_offset = select_offset + sizeof(std::int32_t);
+    std::int32_t top = 0;
+    if (raw<std::int32_t>(list, select_offset) == index)
+        if (const auto first = raw<std::int32_t>(list, top_offset); first && *first > 0 && *first <= index)
+            top = *first;
+    const auto rows = children(list, "ListPlateCtn");
+    const auto row = std::int64_t{index} - top;
+    if (row < 0 || row >= static_cast<std::int64_t>(rows.size()) || !rendered(rows[row])) return {};
+    return rows[row];
+}
+
 bool UnrealUi::hd() const { return engine_.hd(); }
 bool UnrealUi::live(const ObjectRef& object) const { return engine_.live(object); }
 ObjectRef UnrealUi::capture(std::uintptr_t address) { return engine_.capture(address); }
