@@ -1,3 +1,4 @@
+#include "../hud.h"
 #include "../notices.h"
 
 #include <cstdlib>
@@ -158,6 +159,59 @@ void place_banner_is_read_once_per_entry(const Language& language)
     require(watch(1s).size() == 1, "entering the place again reads it again");
 }
 
+void a_load_does_not_repeat_the_previous_objective(const Language& language)
+{
+    FixtureUi ui;
+    QuestHud quest;
+    const auto host = ui.add("Quest_Navi_C");
+    const auto line = ui.attach(host, "Txt_Main00", "Talk to Krillin again!");
+    auto now = Clock::time_point{} + 1h;
+    const auto watch = [&](Clock::duration span) {
+        std::vector<std::string> heard;
+        for (const auto end = now + span; now < end; now += 100ms) {
+            auto update = quest.update({ui, language, now, true}, true);
+            if (!update.announcement.empty()) heard.push_back(std::move(update.announcement));
+        }
+        return heard;
+    };
+    require(watch(2s).size() == 1, "the first objective is announced");
+    // The HUD hides for the cutscene before the load, and comes back with the old text.
+    ui.node(line).label.clear();
+    require(watch(3s).empty(), "a hidden objective says nothing");
+    quest.reset();
+    ui.node(line).label = "Talk to Krillin again!";
+    require(watch(5s).empty(), "the objective of the previous world is not repeated after a load");
+    quest.reset();
+    require(watch(5s).empty(), "nor after a second load in a row");
+    ui.node(line).label = "Investigate the mysterious Ki!";
+    const auto heard = watch(3s);
+    require(heard.size() == 1 && heard[0] == "Investigate the mysterious Ki!", "the new objective is announced");
+}
+
+void toasts_survive_a_load_unrepeated(const Language& language)
+{
+    FixtureUi ui;
+    Notices notices;
+    const auto host = ui.add("Info_Log_C");
+    const auto bar = ui.attach(host, "Info_Log_Bar00");
+    ui.attach(bar, "Txt00", "Super Attack skill tree unlocked!");
+    auto now = Clock::time_point{} + 1h;
+    const auto watch = [&](Clock::duration span) {
+        std::size_t heard = 0;
+        for (const auto end = now + span; now < end; now += 100ms) {
+            const auto focus = notices.read({ui, language, now}, Notice::Toast);
+            notices.announced(Notice::Toast, focus);
+            heard += focus.announcements.size();
+        }
+        return heard;
+    };
+    require(watch(200ms) == 0, "a pooled toast flashed for two polls stays silent");
+    require(watch(2s) == 1, "a toast that stays is read once");
+    notices.reset();
+    now += 10s;
+    require(watch(2s) == 0, "a toast read before a load is not read again after it");
+}
+
 void a_finished_side_quest_reads_its_rewards(const Language& language)
 {
     FixtureUi ui;
@@ -209,5 +263,7 @@ int main(int argc, char** argv)
     credits_wait_for_the_faded_panel(language);
     place_banner_is_read_once_per_entry(language);
     a_finished_side_quest_reads_its_rewards(language);
+    a_load_does_not_repeat_the_previous_objective(language);
+    toasts_survive_a_load_unrepeated(language);
     std::cout << "Notice fixtures passed\n";
 }

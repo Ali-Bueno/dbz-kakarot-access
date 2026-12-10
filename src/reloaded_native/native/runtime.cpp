@@ -457,6 +457,12 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
     if (!changing) guarded("field", now, [&] {
         field_.observe(context, was_field, competing && !was_field,
                        (keys & Back) || (pad.pressed & pad_back));
+        // The player opened the menu and is already moving in it: an announcement from the field
+        // (the objective) must not hold its reading back.
+        if (field_.take_opened() && speech_.protected_now()) {
+            log("[KakarotAccess.Reloaded] pause menu opened over a protected announcement; reading the menu");
+            speech_.release_protection();
+        }
     });
     guarded("entry", now, [&] { entry_.begin_poll(context); });
     repeat_guide_ = (keys & Repeat) && last.empty();

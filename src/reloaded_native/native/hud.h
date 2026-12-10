@@ -46,6 +46,10 @@ private:
     Clock::time_point since_{};
     Clock::time_point next_{};
     bool seeded_{};
+    // The last objectives announced, and, after a world transition, those announced before it: the
+    // HUD keeps showing them in the next world until the quest there sets its own.
+    std::array<std::string, 2> spoken_;
+    std::array<std::string, 2> previous_;
 };
 
 // Tells when a support character's assist becomes available again after a use.

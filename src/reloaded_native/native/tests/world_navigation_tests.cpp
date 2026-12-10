@@ -189,7 +189,7 @@ public:
         const auto mode = make("ATGameMode");
         const auto manager = make("QuestManager");
         node(active_world).children["AuthorityGameMode"] = mode;
-        node(mode).children["QuestManager"] = manager;
+        indexed["QuestManager"].push_back(manager);
         node(manager).owner = mode;
         node(manager).strings["NavigatedSubQuestId"] = "None";
         return manager;

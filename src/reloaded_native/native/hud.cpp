@@ -129,10 +129,13 @@ QuestHudUpdate QuestHud::update(const ReadContext& context, bool enabled)
         const auto& signature = state.signatures[i];
         if (signature.empty()) continue;
         if (signature != signatures_[i]) {
-            if (seeded_ && !update.advanced) update.advanced = quest_types[i];
-            changed = true;
+            const bool leftover = signature == previous_[i];
+            if (seeded_ && !leftover && !update.advanced) update.advanced = quest_types[i];
+            changed |= !leftover;
             signatures_[i] = signature;
         }
+        spoken_[i] = signature;
+        previous_[i].clear();
         was_present_[i] = true;
     }
     seeded_ = true;
@@ -151,7 +154,11 @@ std::string QuestHud::read(const ReadContext& context) const
 
 void QuestHud::reset()
 {
+    // Already spoken where the player comes from: not news, and possibly no longer the objective.
+    auto spoken = std::move(spoken_);
     *this = {};
+    previous_ = spoken;
+    spoken_ = std::move(spoken);
 }
 
 // The game loops WA_FullSupport on a support portrait while its recast gauge is full

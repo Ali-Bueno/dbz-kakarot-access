@@ -141,9 +141,11 @@ void field_rings(const Language& language)
         field.observe(context, false, false, false);
         require(field.focus().owner == ring.ring && field.focus().item == language.start_list(6),
                 "read the real ring instead of pooled submenu rows");
+        require(field.take_opened() && !field.take_opened(), "the ring opening is reported once");
         ring.depth = 0;
         context.now += 100ms;
         field.observe(context, true, false, false);
+        require(!field.take_opened(), "moving inside the open ring is not an opening");
         require(field.focus().screen == language.start_list(6) && field.focus().item == language.start_list(11),
                 "System submenu must use the committed row in both editions");
         ring.depth = 1;
@@ -163,6 +165,10 @@ void field_rings(const Language& language)
         ring.opened = false;
         require(field.observe(context, true, false, false) == CommunityPage::Emblems,
                 "the Emblems destination survives closing animation");
+        ring.opened = true;
+        context.now += 100ms;
+        field.observe(context, false, false, false);
+        require(field.take_opened(), "reopening the ring is an opening again");
     }
 }
 

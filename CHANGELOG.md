@@ -2,6 +2,38 @@
 
 ---
 
+## 0.2.9 - 2026-12-10
+
+These changes pass the automatic tests, but none has been confirmed in the game yet, so tell us what
+still fails.
+
+- **Side quest rewards.** The window shown when you finish a side quest is now read: title, text and
+  rewards. When a quest is offered, its rewards are read too.
+- **Battle results.** On the results screen, D-pad up and down step through the ranks line by line,
+  and X (Square) opens the score breakdown and reads it. From the keyboard, F11 and Shift+F11 step too.
+- **Pause menu.** It could stay silent for a few seconds when you opened it while an objective was
+  being announced. Now it reads at once, even if it cuts the objective; L2+Y (Triangle) reads the
+  objective again.
+- **Old objectives.** After a load, the mod could announce the objective of the previous mission. Now
+  it waits until the objective really changes. It also no longer repeats the objective after you
+  switch to another window and come back.
+- **Radar jumping between quests.** The mod could not tell which side quest the game was tracking and
+  guessed, so automatic tracking could jump between the main quest and a side quest. Now it reads it
+  from the game, and changes target less abruptly.
+- **Getting out of buildings.** If you are inside a house and your target is outside, the radar first
+  takes you to the way out, and says so. Jumping no longer makes it drop the route.
+- **Ore and crystal shards.** Deposits you have already mined no longer stay on the radar.
+- **Support recharge sound.** A short sound plays in battle when a support character's help is ready
+  again.
+- **Soul Emblems.** Wrong or odd emblem names, like "Kme", are corrected.
+- **Skill tree.** Pressing RT says whether the view is zoomed in or out.
+- **Companions** in the radar are listed by name, without "companion 1 of 2".
+
+Known problem: at times the radar cannot check the path and points straight at the target instead of
+guiding you around obstacles.
+
+---
+
 ## 0.2.8 - 2026-12-08
 
 - **Shops in towns.** The shopkeepers in towns (food shop, restaurant, material shop, information

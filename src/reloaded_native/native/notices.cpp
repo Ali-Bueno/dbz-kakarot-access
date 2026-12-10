@@ -298,7 +298,8 @@ Focus Notices::read(const ReadContext& context, Notice notice)
     case Notice::Place: candidate = place(ui); retain = 2s; samples = 2; settle = 300ms; break;
     case Notice::Assault: candidate = assault(context); retain = 3s; break;
     case Notice::BattleResult: candidate = battle_result(ui); retain = 500ms; break;
-    case Notice::Toast: candidate = toasts(ui); retain = 1500ms; break;
+    // The pooled bars flash their old text for a poll when the HUD comes back after a load.
+    case Notice::Toast: candidate = toasts(ui); retain = 1500ms; settle = 300ms; break;
     case Notice::FishResult: candidate = fish_result(context); retain = 500ms; break;
     case Notice::Count: return {};
     }
@@ -337,7 +338,10 @@ void Notices::announced(Notice notice, const Focus& focus)
 
 void Notices::reset()
 {
+    // A toast read before a load is not news after it.
+    auto toasts = std::move(notices_[static_cast<std::size_t>(Notice::Toast)]);
     notices_ = {};
+    notices_[static_cast<std::size_t>(Notice::Toast)] = std::move(toasts);
 }
 
 }

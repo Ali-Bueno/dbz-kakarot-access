@@ -788,6 +788,7 @@ struct WorldNavigation::Impl {
     ObjectRef world;
     ObjectRef map;
     ObjectRef player_actor;
+    ObjectRef quest_manager;
     std::optional<WorldPoint> player;
     std::optional<PlanarHeading> camera;
     std::optional<VisibleMarker> manual;
@@ -932,10 +933,17 @@ struct WorldNavigation::Impl {
     {
         const auto mode = ui.child(world, "AuthorityGameMode");
         if (!source.is_a(mode, "/Script/AT.ATGameMode") || !source.in_world(mode)) return std::nullopt;
-        const auto manager = ui.child(mode, "QuestManager");
-        if (!source.is_a(manager, "/Script/AT.QuestManager") || source.component_owner(manager) != mode)
-            return std::nullopt;
-        auto id = ui.property_text(manager, "NavigatedSubQuestId");
+        // A component of the game mode that no member of it points to (verified live, HD 2026-12-10).
+        const auto owned = [&](const ObjectRef& manager) {
+            return source.is_a(manager, "/Script/AT.QuestManager") && source.component_owner(manager) == mode;
+        };
+        if (!owned(quest_manager)) {
+            quest_manager = {};
+            for (const auto& manager : ui.instances("QuestManager"))
+                if (owned(manager)) quest_manager = manager;
+            if (!quest_manager) return std::nullopt;
+        }
+        auto id = ui.property_text(quest_manager, "NavigatedSubQuestId");
         if (id.empty()) return std::nullopt;
         return id == "None" ? std::optional(std::string{}) : std::optional(std::move(id));
     }

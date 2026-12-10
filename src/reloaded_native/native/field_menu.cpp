@@ -63,11 +63,12 @@ std::optional<CommunityPage> FieldMenu::observe(const ReadContext& context,
     focus_ = {};
     if (!owner) {
         const auto entered = opened_ && now - community_at_ < 2s ? community_page_ : std::nullopt;
-        opened_ = was_submenu_ = false;
+        opened_ = just_opened_ = was_submenu_ = false;
         settling_ = 0;
         community_page_.reset();
         return entered;
     }
+    if (!opened_) just_opened_ = true;
     opened_ = true;
     focus_.owner = owner;
     const auto ring = selected_section(ui, owner, "UIStartTopList", ui.hd() ? 0x51c : 0x4e4, false);
