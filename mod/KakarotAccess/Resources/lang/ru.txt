@@ -118,6 +118,7 @@ nav_named_area = Зона %s
 nav_guidance_planning = Прокладка маршрута. Пока прямое направление к цели
 nav_guidance_fallback = Маршрут недоступен. Прямое направление к цели
 nav_guidance_around = Обход препятствия
+nav_leaving_building = Сначала к выходу
 nav_guidance_detour = Короткий крюк за сферами
 nav_guidance_rejoin = Возврат на маршрут к цели
 nav_guidance_orbs_unavailable = Крюки за сферами недоступны

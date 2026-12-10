@@ -118,6 +118,7 @@ nav_named_area = Zona %s
 nav_guidance_planning = Calcolo del percorso. Per ora direzione diretta verso la destinazione
 nav_guidance_fallback = Percorso non disponibile. Direzione diretta verso la destinazione
 nav_guidance_around = Aggiramento di un ostacolo
+nav_leaving_building = Prima, verso l'uscita
 nav_guidance_detour = Breve deviazione per le sfere
 nav_guidance_rejoin = Ritorno al percorso verso la destinazione
 nav_guidance_orbs_unavailable = Deviazioni per le sfere non disponibili

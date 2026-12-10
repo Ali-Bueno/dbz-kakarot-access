@@ -244,6 +244,9 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
             race_aim_.reset();
         }
         log_route(guidance.terrain, context.now);
+        if (guidance.tracking_started)
+            log("[KakarotAccess.Reloaded] radar target -> " + std::string(guidance.tracking_started->label_key) + " at " +
+                std::to_string(guidance.tracking_started->position.distance_m) + " m (" + guidance.tracking_reason + ")");
         // Pushing without moving: tell the player once per episode how to get over it.
         if (guidance.terrain && guidance.terrain->stuck) {
             if (!route_stuck_spoken_) {
@@ -274,6 +277,7 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
                         key = terrain.movement == TerrainMovement::Ground ? "nav_checked_walk_unavailable" :
                             "nav_checked_route_unavailable";
                     }
+                    else if (terrain.leaving) key = "nav_leaving_building";
                     else if (terrain.around) key = "nav_guidance_around";
                     else if (!terrain.orb_unavailable.empty()) key = "nav_guidance_orbs_unavailable";
                     if (!key.empty()) speech_.say(language_.text(key), false, true);

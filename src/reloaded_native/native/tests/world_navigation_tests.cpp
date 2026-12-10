@@ -526,6 +526,10 @@ void side_guidance_follows_the_owned_marked_objective(bool hd)
     ui.node(closer_glyph).rendered = true;
     input.now += 100ms;
     nav.observe(ui, input);
+    check(nav.tracking() && nav.tracking()->identity == actor.generation,
+          "a second mark for a poll keeps the side quest being followed");
+    input.now += 3s;
+    nav.observe(ui, input);
     check(!nav.tracking(), "two distinct marked actors leave the selected side quest unresolved");
     ui.node(closer_glyph).rendered = false;
     ui.node(inner).children["Target"] = ui.node(closer).children.at("TargetActor");
@@ -538,6 +542,43 @@ void side_guidance_follows_the_owned_marked_objective(bool hd)
     nav.objective_changed({}, QuestKind::Sub, true, input.now);
     nav.observe(ui, input);
     check(nav.tracking() && nav.tracking()->label_key == "nav_main", "confirmed side-quest finish releases its focus");
+}
+
+void a_blinking_side_mark_does_not_bounce_the_radar(bool hd)
+{
+    // No quest manager: the game does not say which quest it navigates, only the icon's mark does.
+    Fixture ui(hd);
+    const auto map = ui.setup_field();
+    ui.add_marker(map, 24, {5000, 1000, 0});
+    const auto side = ui.add_quest_navi(map, 26, {6000, 1000, 0}, false);
+    const auto actor = ui.node(side).children.at("TargetActor");
+    const auto glyph = ui.node(ui.node(side).children.at("WL_QuestIconSw")).children.at("WL_Prgrs_Navi");
+    WorldNavigation nav(ui);
+    WorldNavigationObservation input{.gameplay = true};
+    unsigned changes{};
+    std::uint64_t last{};
+    const auto run = [&](unsigned polls, auto mark) {
+        for (unsigned i = 0; i < polls; ++i) {
+            ui.node(glyph).rendered = mark(i);
+            nav.observe(ui, input);
+            const auto now = nav.tracking() ? nav.tracking()->identity : 0;
+            changes += i > 0 && now != last;
+            last = now;
+            input.now += 100ms;
+        }
+    };
+    run(30, [](unsigned) { return false; });
+    check(nav.tracking() && nav.tracking()->label_key == "nav_main", "the main quest is followed first");
+    changes = 0;
+    run(60, [](unsigned i) { return i % 6 < 3; });
+    check(changes == 0 && nav.tracking()->label_key == "nav_main", "a blinking side mark does not take the radar");
+    run(30, [](unsigned) { return true; });
+    check(nav.tracking() && nav.tracking()->identity == actor.generation, "a side mark that stays takes the radar");
+    changes = 0;
+    run(60, [](unsigned i) { return i % 10 < 3; });
+    check(changes == 0, "a blinking mark does not drop the side quest being followed");
+    run(40, [](unsigned) { return false; });
+    check(nav.tracking() && nav.tracking()->label_key == "nav_main", "a side mark that is gone hands the radar back");
 }
 
 void companion_cycle_only_admits_visible_allies()
@@ -1037,7 +1078,9 @@ int main()
         fishing_markers_use_the_linked_start_point();
         race_read_comes_from_the_rendered_hud_owner();
         side_guidance_follows_the_owned_marked_objective(false);
+        a_blinking_side_mark_does_not_bounce_the_radar(false);
         side_guidance_follows_the_owned_marked_objective(true);
+        a_blinking_side_mark_does_not_bounce_the_radar(true);
         companion_cycle_only_admits_visible_allies();
         active_trigger_uses_its_owned_collision_bounds();
         race_collects_only_visible_course_objects();

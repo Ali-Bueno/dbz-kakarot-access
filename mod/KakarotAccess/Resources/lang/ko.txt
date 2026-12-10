@@ -118,6 +118,7 @@ nav_named_area = %s 구역
 nav_guidance_planning = 경로 계산 중. 지금은 목적지 직선 방향입니다
 nav_guidance_fallback = 경로를 사용할 수 없습니다. 목적지 직선 방향입니다
 nav_guidance_around = 장애물을 돌아가는 중
+nav_leaving_building = 먼저 출구로
 nav_guidance_detour = 오브를 위한 짧은 우회
 nav_guidance_rejoin = 목적지 경로로 복귀 중
 nav_guidance_orbs_unavailable = 오브 우회를 사용할 수 없습니다

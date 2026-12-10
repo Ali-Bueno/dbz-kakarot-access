@@ -118,6 +118,7 @@ nav_named_area = %s 区域
 nav_guidance_planning = 正在规划路线。目前为直线指向目的地
 nav_guidance_fallback = 路线不可用。直线指向目的地
 nav_guidance_around = 正在绕过障碍物
+nav_leaving_building = 先前往出口
 nav_guidance_detour = 为捡球体而短暂绕路
 nav_guidance_rejoin = 正在回到前往目的地的路线
 nav_guidance_orbs_unavailable = 球体绕路不可用

@@ -381,6 +381,7 @@ nav_named_area = %s area
 nav_guidance_planning = Planning route. Direct destination bearing for now
 nav_guidance_fallback = Route unavailable. Direct destination bearing
 nav_guidance_around = Going around obstacle
+nav_leaving_building = First, the way out of here
 nav_guidance_detour = Short orb detour
 nav_guidance_rejoin = Rejoining destination route
 nav_guidance_orbs_unavailable = Orb detours unavailable

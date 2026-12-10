@@ -59,6 +59,23 @@ constexpr double stuck_max_speed = 25;
 constexpr auto stuck_after = std::chrono::milliseconds(1500);
 constexpr auto live_trace_budget = std::chrono::microseconds(3000);
 constexpr unsigned max_support_samples = 512;
+// Buildings. The 2 m search grid steps over doorways, and a search that only accepts points nearer
+// the goal never leaves a house whose door is on the far side (Kame House, 2026-12-10: no
+// ATDoorVolume there, so no exit to guide to either). Under a roof, with the goal in the open, the
+// route first looks for the nearest open sky on a grid of one capsule radius.
+constexpr double exit_radius = 1500;
+constexpr double exit_min_step = 30, exit_max_step = 60;
+constexpr std::size_t exit_max_nodes = 1500;
+constexpr double roof_reach = 1500;
+// Farther than this the goal is not in the same house.
+constexpr double indoor_goal_range = 2500;
+// No way out found from here: the covered place is larger than a house (a cave, a ship).
+constexpr double exit_retry_movement = 3000;
+// Once outside, a goal across the house must not lead back in through the same door.
+constexpr double exit_memory_radius = 2500;
+// A jump or a short drop (the edge of a porch) has no movement mode a route can be checked in.
+// It ends within a second, so keep the last checked leg instead of dropping the route.
+constexpr auto airborne_grace = std::chrono::milliseconds(1500);
 constexpr auto no_node = std::numeric_limits<std::size_t>::max();
 
 bool same(WorldPoint a, WorldPoint b, double epsilon = terrain_epsilon)
@@ -192,6 +209,14 @@ public:
         // above that same floor and still sweep all the way to the approach.
         goal.z = std::max(goal.z, floor->point.z + sample.half_height + 3.0);
         return goal;
+    }
+
+    // Whether something solid hangs over the point; none while the trace budget is spent.
+    std::optional<bool> roofed(const TerrainSample& sample, WorldPoint point)
+    {
+        const auto hit = trace(TerrainProbe::Line, sample, point, {point.x, point.y, point.z + roof_reach});
+        if (!hit) return {};
+        return hit->status == TerrainHitStatus::Hit;
     }
 
     OrbAdmission pickup(const OrbPlacement& orb, const TerrainSample& sample, std::uint64_t world)
@@ -372,6 +397,7 @@ struct Node {
     double cost{}, remaining{};
     std::size_t parent{no_node};
     bool closed{};
+    bool open_sky{};
 };
 
 struct Target {
@@ -385,24 +411,28 @@ enum class SearchStatus { Pending, Complete, Local, Unavailable };
 class Search {
 public:
     Search(WorldPoint origin, WorldPoint goal, TerrainMovement movement,
-           std::optional<InteractionStops> interaction = {}, bool survey = false)
+           std::optional<InteractionStops> interaction = {}, bool survey = false,
+           bool avoid_roof = false, double exit_step = 0)
         : origin_(origin), goal_(goal), movement_(movement),
-          survey_(survey), outside_(distance(origin, goal) > radius() + grid_epsilon),
+          survey_(survey), avoid_roof_(avoid_roof), exit_step_(exit_step),
+          outside_(exit_step > 0 || distance(origin, goal) > radius() + grid_epsilon),
           interaction_(std::move(interaction))
     {
-        nodes_.reserve(max_nodes);
+        nodes_.reserve(node_limit());
         nodes_.push_back({{}, origin, 0, distance(origin, goal)});
         best_.emplace(Grid{}, 0);
     }
 
     WorldPoint origin() const { return origin_; }
     bool surveying() const { return survey_; }
+    // Looking for the nearest open sky instead of the goal.
+    bool leaving() const { return exit_step_ > 0; }
 
     SearchStatus step(Collision& collision, const TerrainSample& sample, std::vector<WorldPoint>& path,
                       EdgeLane lane = EdgeLane::Baseline)
     {
         while (!collision.exhausted()) {
-            if (nodes_.size() >= max_nodes) return finish(path, true);
+            if (nodes_.size() >= node_limit()) return finish(path, true);
             if (current_ == no_node || next_ == targets_.size()) {
                 current_ = open_node();
                 if (current_ == no_node) return finish(path, false);
@@ -438,6 +468,21 @@ public:
                     continue;
                 }
             }
+            bool open_sky = false;
+            if ((leaving() || avoid_roof_) && !target.goal && edge.status == EdgeStatus::Clear &&
+                matches(sample, target, edge.point)) {
+                const auto roofed = collision.roofed(sample, edge.point);
+                if (!roofed) {
+                    stop_check_ = edge;
+                    return SearchStatus::Pending;
+                }
+                stop_check_.reset();
+                if (avoid_roof_ && *roofed) {
+                    ++next_;
+                    continue;
+                }
+                open_sky = !*roofed;
+            }
             ++next_;
             if (edge.status != EdgeStatus::Clear || !matches(sample, target, edge.point)) continue;
             const double cost = node.cost + distance(node.point, edge.point);
@@ -445,7 +490,16 @@ public:
 
             const auto index = nodes_.size();
             const double remaining = distance(edge.point, goal_);
-            nodes_.push_back({target.cell, edge.point, cost, remaining, current_});
+            nodes_.push_back({target.cell, edge.point, cost, remaining, current_, false, open_sky});
+            if (leaving()) {
+                // Two nodes in a row: one clear line can be a gap in the roof.
+                if (open_sky && nodes_[current_].open_sky) {
+                    path = reconstruct(index);
+                    return SearchStatus::Complete;
+                }
+                best_.insert_or_assign(target.cell, index);
+                continue;
+            }
             if (target.goal || (!interaction_ && at_goal(sample, edge.point, goal_))) {
                 path = reconstruct(index);
                 return SearchStatus::Complete;
@@ -485,7 +539,7 @@ private:
                 continue;
             }
             const auto& current = nodes_[winner];
-            const auto weight = survey_ ? 1.35 : 1.0;
+            const auto weight = leaving() ? 0.0 : survey_ ? 1.35 : 1.0;
             const auto total = node.cost + weight * node.remaining;
             const auto best = current.cost + weight * current.remaining;
             if (total < best - grid_epsilon ||
@@ -511,7 +565,7 @@ private:
             }
         }
         const auto add = [&](Grid delta) {
-            const auto spacing = survey_ ? survey_step : grid_step;
+            const auto spacing = leaving() ? exit_step_ : survey_ ? survey_step : grid_step;
             const WorldPoint point{node.point.x + delta.x * spacing, node.point.y + delta.y * spacing,
                                    node.point.z + delta.z * spacing};
             if (distance(origin_, point) > radius() + grid_epsilon) return;
@@ -521,7 +575,8 @@ private:
         if (movement_ == TerrainMovement::Ground) {
             constexpr Grid directions[]{{1, 0}, {-1, 0}, {0, 1}, {0, -1},
                                         {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-            for (const auto delta : directions) add(delta);
+            // The way out is walked on a fine grid: four neighbors reach everything, at half the cost.
+            for (const auto delta : std::span(directions).first(leaving() ? 4 : 8)) add(delta);
         } else {
             for (int z = -1; z <= 1; ++z)
                 for (int y = -1; y <= 1; ++y)
@@ -552,18 +607,21 @@ private:
 
     SearchStatus finish(std::vector<WorldPoint>& path, bool limit) const
     {
-        if (frontier_ == no_node || (!outside_ && !limit) ||
+        if (leaving() || frontier_ == no_node || (!outside_ && !limit) ||
             nodes_[frontier_].remaining >= nodes_.front().remaining - grid_epsilon)
             return SearchStatus::Unavailable;
         path = reconstruct(frontier_);
         return SearchStatus::Local;
     }
 
-    double radius() const { return survey_ ? survey_radius : search_radius; }
+    double radius() const { return leaving() ? exit_radius : survey_ ? survey_radius : search_radius; }
+    std::size_t node_limit() const { return leaving() ? exit_max_nodes : max_nodes; }
 
     WorldPoint origin_, goal_;
     TerrainMovement movement_;
     bool survey_{};
+    bool avoid_roof_{};
+    double exit_step_{};
     bool outside_{};
     std::optional<InteractionStops> interaction_;
     std::optional<Edge> stop_check_;
@@ -1371,6 +1429,10 @@ struct TerrainRoute::Impl {
         goal.reset();
         stops.reset();
         survey_rejected_at.reset();
+        leaving = false;
+        left_building.reset();
+        exit_failed_at.reset();
+        unsampled_since.reset();
         world = pawn = {};
         target = 0;
         status = TerrainStatus::Direct;
@@ -1382,9 +1444,40 @@ struct TerrainRoute::Impl {
                           bool at_interaction_stop = false)
     {
         status = result;
+        if (waypoint) last_waypoint = *waypoint;
         return {result, waypoint, collision.used(), around, reason, event,
                 orbs ? orbs->unavailable : std::string_view{},
-                snapshot ? std::optional(snapshot->movement) : std::nullopt, goal_leg_clear, at_interaction_stop};
+                snapshot ? std::optional(snapshot->movement) : std::nullopt, goal_leg_clear, at_interaction_stop,
+                false, leaving && result == TerrainStatus::Route};
+    }
+
+    // Whether the player must get out of a building before heading for the goal: a roof overhead and
+    // none over the goal. None while the trace budget is spent.
+    std::optional<bool> must_leave(const TerrainSample& sample, WorldPoint destination)
+    {
+        if (sample.movement != TerrainMovement::Ground) return false;
+        if (exit_failed_at && distance(sample.position, *exit_failed_at) <= exit_retry_movement) return false;
+        const auto here = collision.roofed(sample, sample.position);
+        if (!here || !*here) return here;
+        if (ground_distance(sample.position, destination) > indoor_goal_range) return true;
+        const auto there = collision.roofed(sample, destination);
+        if (!there) return {};
+        return !*there;
+    }
+
+    // Just out of a building: its inside is not on the way.
+    bool staying_out(WorldPoint position) const
+    {
+        return !leaving && left_building && distance(position, *left_building) <= exit_memory_radius;
+    }
+
+    void look_for_exit(const TerrainSample& sample, WorldPoint destination)
+    {
+        leaving = true;
+        frontier.reset();
+        checked_stop.reset();
+        search.emplace(sample.position, destination, sample.movement, std::optional<InteractionStops>{}, false,
+                       false, std::clamp(sample.radius, exit_min_step, exit_max_step));
     }
 
     // Pushing (acceleration from input) while the character stays put. Speed, not position: a
@@ -1418,6 +1511,11 @@ struct TerrainRoute::Impl {
         engaged = true;
         auto state = source.sample(world, pawn);
         if (!state || !valid(*state)) {
+            if (!unsampled_since) unsampled_since = request.now;
+            if (status == TerrainStatus::Route && !path.empty() && target == request.target &&
+                snapshot && snapshot->movement == TerrainMovement::Ground &&
+                request.now - *unsampled_since < airborne_grace)
+                return outcome(TerrainStatus::Route, {}, last_waypoint);
             clear_route();
             snapshot.reset();
             const auto reason = source.reason();
@@ -1428,6 +1526,7 @@ struct TerrainRoute::Impl {
             return outcome(TerrainStatus::Fallback,
                 reason.empty() ? "unsupported movement or capsule state" : reason);
         }
+        unsampled_since.reset();
         auto destination = request.ground_approach && state->movement == TerrainMovement::Flying ?
             collision.flying_approach(*state, *request.goal) : *request.goal;
         const auto walking_waypoint = state->movement == TerrainMovement::Ground && !request.interaction_actor ?
@@ -1498,6 +1597,16 @@ struct TerrainRoute::Impl {
         }
 
         bool fresh = false;
+        if (leaving && !search && path.empty()) {
+            const auto inside = must_leave(*state, *request.goal);
+            if (!inside) return outcome(TerrainStatus::Planning);
+            if (*inside) {
+                look_for_exit(*state, *goal);
+            } else {
+                leaving = false;
+                left_building = position;
+            }
+        }
         if (!search && path.empty()) {
             if (!frontier) frontier = forward_edge(*state, *goal);
             if (!frontier) {
@@ -1521,14 +1630,26 @@ struct TerrainRoute::Impl {
                 checked_stop.reset();
                 if (!*visible) result.status = EdgeStatus::Blocked;
             }
+            const bool keep_out = staying_out(position);
+            if (result.status == EdgeStatus::Clear && keep_out) {
+                const auto roofed = collision.roofed(*state, result.point);
+                if (!roofed) return outcome(TerrainStatus::Planning);
+                if (*roofed) result.status = EdgeStatus::Blocked;
+            }
             if (result.status == EdgeStatus::Clear) {
                 path = {frontier->start, result.point};
                 next = 1;
                 fresh = identical(frontier->start, position);
             } else {
-                const bool survey = state->movement == TerrainMovement::Ground && !survey_rejected_at &&
+                const auto inside = keep_out ? std::optional(false) : must_leave(*state, *request.goal);
+                if (!inside) return outcome(TerrainStatus::Planning);
+                if (*inside) {
+                    look_for_exit(*state, *goal);
+                    return outcome(TerrainStatus::Planning, "under a roof, looking for the way out");
+                }
+                const bool survey = state->movement == TerrainMovement::Ground && !survey_rejected_at && !keep_out &&
                     ground_distance(position, *goal) >= walking_prefix_progress;
-                search.emplace(position, *goal, state->movement, stops, survey);
+                search.emplace(position, *goal, state->movement, stops, survey, keep_out);
             }
             frontier.reset();
         }
@@ -1537,7 +1658,14 @@ struct TerrainRoute::Impl {
             const auto reply = search->step(collision, *state, path);
             if (reply == SearchStatus::Pending) return outcome(TerrainStatus::Planning);
             surveyed_path = search->surveying();
+            const bool exiting = search->leaving();
             search.reset();
+            if (exiting && (reply != SearchStatus::Complete || path.size() < 2)) {
+                leaving = false;
+                exit_failed_at = position;
+                clear_route();
+                return outcome(TerrainStatus::Planning, "no way out of the building found");
+            }
             if (reply == SearchStatus::Unavailable || path.size() < 2) {
                 if (!surveyed_path) return retry("local route unavailable", reply == SearchStatus::Unavailable);
                 survey_rejected_at = position;
@@ -1596,7 +1724,7 @@ struct TerrainRoute::Impl {
         const auto horizon = state->movement == TerrainMovement::Flying ? flight_edge_limit : edge_limit;
         if (!fresh && !surveyed_path && distance(position, point) > horizon) {
             clear_route();
-            search.emplace(position, *goal, state->movement, stops);
+            if (!leaving) search.emplace(position, *goal, state->movement, stops, false, staying_out(position));
             return outcome(TerrainStatus::Planning, "left the route", {}, false, event);
         }
         const auto edge = fresh ? Edge{EdgeStatus::Clear, point} : collision.edge(*state, position, point);
@@ -1617,7 +1745,18 @@ struct TerrainRoute::Impl {
             return outcome(TerrainStatus::Planning, "route floor changed", {}, false, event);
         }
         point = edge.point;
-        if (orb_work && !surveyed_path && !orb_work->excursion && event == OrbRouteEvent::None &&
+        // The way out is a staircase of short steps: aim as far along it as the floor is clear.
+        if (leaving && next + 1 < path.size()) {
+            const auto ahead = std::min(next + 3, path.size() - 1);
+            if (distance(position, path[ahead]) <= edge_limit) {
+                const auto skip = collision.edge(*state, position, path[ahead], EdgeLane::Detour);
+                if (skip.status == EdgeStatus::Clear && same(skip.point, path[ahead], floor_hit_tolerance)) {
+                    next = ahead;
+                    point = skip.point;
+                }
+            }
+        }
+        if (orb_work && !leaving && !surveyed_path && !orb_work->excursion && event == OrbRouteEvent::None &&
             orb_work->wants_work(position, *goal)) {
             orb_work->synchronize(world, pawn, *state, request.now, collision, true);
             if (orb_work->choose(*state, *goal, std::span<const WorldPoint>(path).subspan(next), collision)) {
@@ -1648,6 +1787,11 @@ struct TerrainRoute::Impl {
     std::optional<Segment> frontier;
     std::optional<Search> search;
     std::optional<WorldPoint> survey_rejected_at;
+    // Getting out of a building, the place it was left, and the place no way out was found from.
+    bool leaving{};
+    std::optional<WorldPoint> left_building, exit_failed_at;
+    std::optional<GuidanceTime> unsampled_since;
+    WorldPoint last_waypoint;
     std::optional<GuidanceTime> retry_at;
     WorldPoint retry_origin;
     double retry_distance{retry_movement};

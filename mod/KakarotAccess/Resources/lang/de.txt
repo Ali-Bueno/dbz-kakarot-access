@@ -118,6 +118,7 @@ nav_named_area = Bereich %s
 nav_guidance_planning = Route wird berechnet. Vorerst direkte Richtung zum Ziel
 nav_guidance_fallback = Route nicht verfügbar. Direkte Richtung zum Ziel
 nav_guidance_around = Hindernis wird umgangen
+nav_leaving_building = Zuerst zum Ausgang
 nav_guidance_detour = Kurzer Umweg zu Orbs
 nav_guidance_rejoin = Zurück auf die Route zum Ziel
 nav_guidance_orbs_unavailable = Orb-Umwege nicht verfügbar

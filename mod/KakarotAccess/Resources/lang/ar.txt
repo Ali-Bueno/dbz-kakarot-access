@@ -118,6 +118,7 @@ nav_named_area = منطقة %s
 nav_guidance_planning = جارٍ حساب المسار. الاتجاه المباشر للوجهة حاليًا
 nav_guidance_fallback = المسار غير متاح. الاتجاه المباشر للوجهة
 nav_guidance_around = التفاف حول عقبة
+nav_leaving_building = أولاً، نحو المخرج
 nav_guidance_detour = التفاف قصير لجمع الكرات
 nav_guidance_rejoin = العودة إلى مسار الوجهة
 nav_guidance_orbs_unavailable = الالتفاف لجمع الكرات غير متاح

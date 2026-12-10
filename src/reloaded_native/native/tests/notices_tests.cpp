@@ -26,6 +26,7 @@ struct FixtureUi final : Ui {
         bool shown{true};
         bool opaque{true};
         std::map<std::string, ObjectRef, std::less<>> members;
+        std::map<std::string, std::vector<ObjectRef>, std::less<>> lists;
     };
     std::map<std::uint32_t, Node> state;
     ObjectRef field;
@@ -74,7 +75,12 @@ struct FixtureUi final : Ui {
         const auto found = node(owner).members.find(name);
         return found == node(owner).members.end() ? ObjectRef{} : found->second;
     }
-    std::vector<ObjectRef> children(const ObjectRef&, std::string_view) override { return {}; }
+    std::vector<ObjectRef> children(const ObjectRef& owner, std::string_view name) override
+    {
+        if (!live(owner)) return {};
+        const auto found = node(owner).lists.find(name);
+        return found == node(owner).lists.end() ? std::vector<ObjectRef>{} : found->second;
+    }
     std::optional<std::int64_t> integer(const ObjectRef&, std::string_view) override { return {}; }
     std::string property_text(const ObjectRef&, std::string_view) override { return {}; }
     std::string name(const ObjectRef&) override { return {}; }
@@ -152,6 +158,47 @@ void place_banner_is_read_once_per_entry(const Language& language)
     require(watch(1s).size() == 1, "entering the place again reads it again");
 }
 
+void a_finished_side_quest_reads_its_rewards(const Language& language)
+{
+    FixtureUi ui;
+    Notices notices;
+    const auto host = ui.add("Quest_Sub_C");
+    const auto panel = ui.attach(host, "Canvas_PnlQuest");
+    for (const auto& [name, label] : {std::pair{"TextBox_Title", "Roshi's Most Prized Possession"},
+                                      {"TextBox_Detail", "Find Master Roshi's book."},
+                                      {"TextBox_RewardTitle", "Story Rewards"}})
+        ui.place(ui.attach(host, name, label), panel);
+    for (const auto& [name, amount] : {std::pair{"EXP", "44"}, {"Adult Magazine", "x1"}, {"", ""}}) {
+        const auto row = ui.add("List_Parts_C");
+        ui.attach(row, "TextBox_Name", name);
+        ui.attach(row, "TextBox_Num", amount);
+        ui.node(host).lists["UIListParts_List"].push_back(row);
+    }
+    auto now = Clock::time_point{} + 1h;
+    const auto watch = [&](Clock::duration span) {
+        std::vector<std::string> heard;
+        for (const auto end = now + span; now < end; now += 100ms) {
+            const auto focus = notices.read({ui, language, now}, Notice::QuestWindow);
+            notices.announced(Notice::QuestWindow, focus);
+            heard.insert(heard.end(), focus.announcements.begin(), focus.announcements.end());
+        }
+        return heard;
+    };
+    require(watch(1400ms).empty(), "a quest being offered is left to its Yes/No question");
+    const auto heard = watch(5s);
+    require(heard.size() == 3 && heard[0] == "Roshi's Most Prized Possession" &&
+            heard[1] == "Find Master Roshi's book." && heard[2] == "Story Rewards, EXP 44, Adult Magazine x1",
+            "the finished quest reads its title, description and rewards once");
+
+    // The closed window keeps its text behind a faded panel.
+    Notices fresh;
+    ui.node(panel).opaque = false;
+    for (unsigned i = 0; i < 40; ++i) {
+        const auto focus = fresh.read({ui, language, now += 100ms}, Notice::QuestWindow);
+        require(focus.announcements.empty(), "a faded quest window is not read");
+    }
+}
+
 }
 
 int main(int argc, char** argv)
@@ -161,5 +208,6 @@ int main(int argc, char** argv)
     require(language.load(argv[1], "en"), "failed to load English mod strings");
     credits_wait_for_the_faded_panel(language);
     place_banner_is_read_once_per_entry(language);
+    a_finished_side_quest_reads_its_rewards(language);
     std::cout << "Notice fixtures passed\n";
 }

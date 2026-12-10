@@ -66,6 +66,35 @@ bool panels_rendered(Ui& ui, ObjectRef widget)
     return true;
 }
 
+// The side quest window (UAT_UIQuestSub): the same sheet offers a quest and, on finishing it, shows
+// its title, description and rewards with nothing but a button to go on. The choice reader speaks
+// the offer; the finished sheet has no choice, so nothing read it (player report, 2026-12-10).
+Focus quest_window(Ui& ui)
+{
+    auto host = ui.first_on_screen("Quest_Sub_C");
+    if (!host) host = ui.first_on_screen("AT_UIQuestSub");
+    if (!host) return {};
+    // The window fades its panels out and keeps their text.
+    const auto shown = [&](const ObjectRef& owner, std::initializer_list<std::string_view> names) {
+        for (const auto name : names) {
+            const auto widget = ui.child(owner, name);
+            if (!ui.rendered(widget) || !panels_rendered(ui, widget)) continue;
+            if (auto line = speak_text(ui.text(widget)); !line.empty()) return line;
+        }
+        return std::string{};
+    };
+    Focus focus{host};
+    auto rewards = quest_rewards(ui, host);
+    const auto detail = shown(host, {"TextBox_Detail", "Txt_Detail"});
+    // Both blocks on show: one alone is a window on its way in or out.
+    if (detail.empty() || rewards.empty() ||
+        shown(host, {"TextBox_RewardTitle", "Txt_Cap"}).empty()) return focus;
+    append(focus.announcements, shown(host, {"TextBox_Title", "Txt_Title00", "TextBox_DetailTitle", "Dmy_Title"}));
+    append(focus.announcements, detail);
+    append(focus.announcements, std::move(rewards));
+    return focus;
+}
+
 Focus telop(Ui& ui)
 {
     constexpr std::array slots{
@@ -231,6 +260,23 @@ Focus fish_result(const ReadContext& context)
 
 }
 
+std::string quest_rewards(Ui& ui, const ObjectRef& window)
+{
+    std::string rewards;
+    const auto add = [&](const ObjectRef& row) {
+        if (!ui.rendered(row)) return;
+        const auto name = ui.first_text(row, {"TextBox_Name", "Txt_Item"});
+        if (!name.empty()) rewards = phrase({rewards, name + ' ' + ui.first_text(row, {"TextBox_Num", "Txt_Num"})});
+    };
+    const auto rows = ui.children(window, "UIListParts_List");
+    for (const auto& row : rows) add(row);
+    if (rows.empty()) {
+        for (unsigned i = 0; i < 6; ++i) add(ui.child(window, "List_Parts0" + std::to_string(i)));
+    }
+    if (rewards.empty()) return {};
+    return phrase({ui.first_text(window, {"TextBox_RewardTitle", "Txt_Cap"}), rewards});
+}
+
 Focus Notices::read(const ReadContext& context, Notice notice)
 {
     auto& ui = context.ui;
@@ -242,6 +288,8 @@ Focus Notices::read(const ReadContext& context, Notice notice)
     Clock::duration settle{};
     switch (notice) {
     case Notice::Reward: candidate = reward(ui); retain = 300ms; break;
+    // Offering a quest, the sheet is up for a moment before its Yes/No: leave it to that.
+    case Notice::QuestWindow: candidate = quest_window(ui); retain = 2s; settle = 1500ms; break;
     case Notice::Telop: candidate = telop(ui); break;
     case Notice::QuestCard: candidate = quest_card(ui); break;
     // A character card stays up for seconds; skipping a cinematic fires its card for an instant

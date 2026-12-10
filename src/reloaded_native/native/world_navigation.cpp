@@ -37,6 +37,11 @@ constexpr auto picker_wait_limit = 4s;
 constexpr double enemy_alert_radius = 16000.0;
 constexpr double aim_range = 6000.0;
 constexpr double hunt_route_replan_distance = 350.0;
+// The minimap's quest icons come and go for a poll or two (animated glyphs, the switch between the
+// icon inside the map and the one on its rim). Auto-tracking keeps its quest through such a gap,
+// and takes up a side quest only once its mark has stayed, instead of hopping between the two.
+constexpr auto quest_hold = 2500ms;
+constexpr auto quest_settle = 1s;
 
 enum class Category {
     Quests, Exit, Collectibles, Medals, Characters, Courses, Companions, Enemies,
@@ -773,7 +778,7 @@ struct WorldNavigation::Impl {
     FieldGuidance field;
     RaceGuidance race;
     std::unique_ptr<TerrainRoute> terrain;
-    bool route_enabled{true}, route_live{}, route_around{}, route_use_orbs{};
+    bool route_enabled{true}, route_live{}, route_around{}, route_leaving{}, route_use_orbs{};
     std::optional<TerrainStatus> route_status;
     std::uint64_t route_target{};
     std::optional<WorldPoint> hunt_route_goal;
@@ -819,6 +824,15 @@ struct WorldNavigation::Impl {
     std::string manual_quest_level;
     std::optional<GuidanceTime> manual_lost_at;
     std::optional<GuidanceTime> preempt_until;
+    // The quest objective auto-tracking last resolved, kept through a short gap in its icon.
+    struct HeldQuest {
+        VisibleMarker marker;
+        QuestKind kind{};
+        GuidanceTime seen;
+    };
+    std::optional<HeldQuest> held_quest;
+    std::optional<GuidanceTime> side_mark_since;
+    std::optional<std::string> held_side_key;
     std::size_t companion_index{};
     std::optional<GuidanceTime> focus_ping, nearest_ping;
     std::optional<GuidanceTime> next_lock, next_enemy, enemy_at, stealth_at;
@@ -873,6 +887,7 @@ struct WorldNavigation::Impl {
         player.reset();
         camera.reset();
         manual_present = sweep_present = false;
+        drop_held_quest();
         if (forget_selection) {
             manual.reset();
             prior_manual.reset();
@@ -979,6 +994,22 @@ struct WorldNavigation::Impl {
             selected = std::move(proof);
         }
         return selected;
+    }
+
+    void drop_held_quest()
+    {
+        held_quest.reset();
+        side_mark_since.reset();
+    }
+
+    // The held objective, when it is of this kind, recent, and its actor is still in the world.
+    std::optional<VisibleMarker> held(QuestKind kind, GuidanceTime now)
+    {
+        if (!held_quest || held_quest->kind != kind || now - held_quest->seen >= quest_hold ||
+            !source.in_world(held_quest->marker.actor)) return std::nullopt;
+        if (const auto at = source.vector(held_quest->marker.actor, WorldVector::ActorLocation); at && finite(*at))
+            held_quest->marker.position = *at;
+        return held_quest->marker;
     }
 
     void reset_course()
@@ -1102,7 +1133,7 @@ struct WorldNavigation::Impl {
     void release_route()
     {
         if (route_live) terrain->reset();
-        route_live = route_around = route_orbs_unavailable = false;
+        route_live = route_around = route_leaving = route_orbs_unavailable = false;
         route_status.reset();
         route_target = 0;
         hunt_route_goal.reset();
@@ -1166,10 +1197,13 @@ struct WorldNavigation::Impl {
         if (announce_failure) route_failure_at = guidance.now;
         const auto orbs_unavailable = !result.orb_unavailable.empty();
         output.announce_terrain = announce_wait || announce_failure ||
-                                  (result.around && !route_around) || result.orb_event != OrbRouteEvent::None ||
+                                  (result.around && !route_around) || (result.leaving && !route_leaving) || result.orb_event != OrbRouteEvent::None ||
                                   (orbs_unavailable && !route_orbs_unavailable);
         route_status = result.status;
         route_around = result.around;
+        // A way out that has to be looked for again is still the same way out.
+        route_leaving = result.leaving || (route_leaving && result.status != TerrainStatus::Advance &&
+                                           !guidance.waypoint);
         route_orbs_unavailable = orbs_unavailable;
         output.terrain = result;
     }
@@ -1837,6 +1871,9 @@ void WorldNavigation::objective_changed(std::optional<QuestKind> advanced, std::
                                         bool autotrack, GuidanceTime now) noexcept
 {
     auto& state = *impl_;
+    // The text of an objective changed: its icon is gone for good, not for a moment.
+    if (state.held_quest && (advanced == state.held_quest->kind || finished == state.held_quest->kind))
+        state.drop_held_quest();
     if (finished && finished == state.quest_focus) {
         state.quest_focus.reset();
         state.preempt_until.reset();
@@ -1994,23 +2031,49 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
         ((!state.manual && (!sweeping || state.sweep_paused)) || preempt)) {
         const auto game_side = state.side_quest_key(ui);
         auto side = game_side && game_side->empty() ? std::nullopt : state.marked_side_quest(ui);
+        if (game_side != state.held_side_key) {
+            state.held_side_key = game_side;
+            state.drop_held_quest();
+        }
+        // The game does not say which quest it navigates: believe a side mark once it has stayed.
+        if (!game_side && side && state.quest_focus != QuestKind::Sub && state.held(QuestKind::Main, input.now)) {
+            if (!state.side_mark_since) state.side_mark_since = input.now;
+            if (input.now - *state.side_mark_since < quest_settle) side.reset();
+        } else if (!side) {
+            state.side_mark_since.reset();
+        }
+        const bool mark_seen = side.has_value();
+        if (!side && !(game_side && game_side->empty())) side = state.held(QuestKind::Sub, input.now);
         const bool tracking_side = side || (game_side ? !game_side->empty() : state.quest_focus == QuestKind::Sub);
         const auto quest_kind = tracking_side ? QuestKind::Sub : QuestKind::Main;
         auto objective = state.required_dinosaur(ui, input.requirements, quest_kind, points);
         if (!objective) objective = state.required_item(ui, input.requirements, quest_kind);
         const bool item = objective.has_value();
-        if (!objective && side) objective = std::move(side);
+        if (!objective && side) {
+            if (mark_seen) state.held_quest = Impl::HeldQuest{*side, QuestKind::Sub, input.now};
+            objective = std::move(side);
+        }
         if (!objective && !tracking_side) {
             const VisibleMarker* best{};
             for (const auto& marker : state.markers) {
                 if (!quest_priority(marker) || quest_class(marker) == QuestKind::Sub) continue;
                 if (marker.actor.generation == state.reached_hunt_marker &&
                     ground_distance(*state.player, marker.position) <= 800) continue;
-                if (!best || quest_priority(marker) > quest_priority(*best) ||
-                    (quest_priority(marker) == quest_priority(*best) && best->distance > marker.distance))
+                // Between two equal objectives keep the one being followed.
+                const auto rank = [&](const VisibleMarker& entry) {
+                    return quest_priority(entry) * 2 + (state.held_quest && state.held_quest->marker.actor == entry.actor);
+                };
+                if (!best || rank(marker) > rank(*best) ||
+                    (rank(marker) == rank(*best) && best->distance > marker.distance))
                     best = &marker;
             }
             if (best) objective = state.revalidate(ui, *best);
+            const auto held = state.held(QuestKind::Main, input.now);
+            if (held && held->actor.generation != state.reached_hunt_marker &&
+                (!objective || (held->actor != objective->actor && quest_priority(*held) > quest_priority(*objective))))
+                objective = held;
+            else if (objective)
+                state.held_quest = Impl::HeldQuest{*objective, QuestKind::Main, input.now};
         }
         missing_side = tracking_side && !objective && !target;
         if (objective) {
@@ -2051,7 +2114,12 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
         field_target = FieldTarget{target->actor.generation, target->position,
             approach_kind(*target, state.manual.has_value() || quest_item, !!interaction.selection),
             state.quest_bounds(*target)};
-        if (state.announced != target->actor.generation) out.tracking_started = state.tracked;
+        if (state.announced != target->actor.generation) {
+            out.tracking_started = state.tracked;
+            const auto key = state.side_quest_key(ui);
+            out.tracking_reason = std::string(state.manual ? "picked" : quest_item ? "quest item" : "auto") +
+                ", game side quest " + (!key ? "unreadable" : key->empty() ? "none" : *key);
+        }
         state.announced = target->actor.generation;
     } else {
         state.tracked.reset();

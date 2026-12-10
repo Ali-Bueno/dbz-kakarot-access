@@ -866,6 +866,7 @@ nav_named_area = Zona de %s
 nav_guidance_planning = Calculando ruta. Por ahora, dirección directa al destino
 nav_guidance_fallback = Ruta no disponible. Dirección directa al destino
 nav_guidance_around = Rodeando un obstáculo
+nav_leaving_building = Primero, hacia la salida
 nav_guidance_detour = Pequeño desvío por orbes
 nav_guidance_rejoin = Volviendo a la ruta al destino
 nav_guidance_orbs_unavailable = Desvíos por orbes no disponibles

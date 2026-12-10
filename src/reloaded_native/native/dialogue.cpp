@@ -1,4 +1,5 @@
 #include "dialogue.h"
+#include "notices.h"
 
 #include <algorithm>
 #include <array>
@@ -252,7 +253,7 @@ std::string choice_prompt(Ui& ui, const ObjectRef& window)
     if (!quest) return {};
     const auto title = first_text(ui, quest, {"TextBox_Title"});
     const auto detail = first_text(ui, quest, {"TextBox_Detail"});
-    return phrase({title, detail});
+    return phrase({title, detail, quest_rewards(ui, quest)});
 }
 
 // ---- guarded native records ---------------------------------------------------

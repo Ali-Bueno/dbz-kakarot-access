@@ -80,6 +80,8 @@ struct TerrainResult {
     // The player has pushed for a while without moving: blocked by something the route cannot see
     // (an unwalkable slope, a ledge). Independent of the route status.
     bool stuck{};
+    // The route leads out of a building first, so it may start away from the target.
+    bool leaving{};
 };
 
 class TerrainRoute {

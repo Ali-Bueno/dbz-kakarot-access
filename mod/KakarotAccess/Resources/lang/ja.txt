@@ -118,6 +118,7 @@ nav_named_area = %s エリア
 nav_guidance_planning = ルートを計算中。今は目的地への直線方向です
 nav_guidance_fallback = ルートを利用できません。目的地への直線方向です
 nav_guidance_around = 障害物を回避中
+nav_leaving_building = まず出口へ
 nav_guidance_detour = オーブへの短い寄り道
 nav_guidance_rejoin = 目的地へのルートに復帰中
 nav_guidance_orbs_unavailable = オーブへの寄り道は利用できません

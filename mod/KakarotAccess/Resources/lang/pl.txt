@@ -118,6 +118,7 @@ nav_named_area = Strefa %s
 nav_guidance_planning = Wyznaczanie trasy. Na razie bezpośredni kierunek do celu
 nav_guidance_fallback = Trasa niedostępna. Bezpośredni kierunek do celu
 nav_guidance_around = Omijanie przeszkody
+nav_leaving_building = Najpierw do wyjścia
 nav_guidance_detour = Krótki objazd po kule
 nav_guidance_rejoin = Powrót na trasę do celu
 nav_guidance_orbs_unavailable = Objazdy po kule niedostępne

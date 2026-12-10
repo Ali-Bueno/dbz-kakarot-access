@@ -43,6 +43,22 @@ opening with Gohan until after the fishing-and-cooking mission (player, 2026-12-
 taking off failed in that save. The stuck notice therefore no longer mentions flying ("Blocked.
 Look for another way or try jumping"); reading whether flight is unlocked could bring it back.
 
+## Leaving a building
+
+Kame House (2026-12-10) is plain geometry inside Area02 (`Area02_KameHouse.umap`, wall meshes): no
+`ATDoorVolume` in any base-game Area02 level, so the radar's Exits group is empty there. The route
+could not get out either: the local search steps 2 m (over a doorway) and only accepts points nearer
+the goal, so a door on the far side is never a result ("local route unavailable" after 8.8 s).
+
+Under a roof (line trace 15 m up hits) with the goal in the open (no roof over it, or > 25 m away),
+once the straight leg is blocked, the route searches for the nearest open sky: one-capsule-radius
+grid, four neighbors, uniform cost, two unroofed nodes in a row, 15 m radius, 1500 nodes. The player
+hears "First, the way out of here" (`nav_leaving_building`). For 25 m after leaving, roofed points
+are refused so that a goal across the house does not lead back in. Nothing found: not tried again
+for 30 m. Log: `route replan: under a roof, looking for the way out` / `no way out of the building
+found`. Tested on a simulated house only; whether Kame House's ceiling blocks the pawn's collision
+profile is the thing to check in the game.
+
 ## Testing notes
 
 - Unreal does not poll an XInput slot that was empty at start: `pad`/`stick` post a device change

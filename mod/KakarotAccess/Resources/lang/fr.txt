@@ -118,6 +118,7 @@ nav_named_area = Zone %s
 nav_guidance_planning = Calcul de l'itinéraire. Direction directe vers la destination pour l'instant
 nav_guidance_fallback = Itinéraire indisponible. Direction directe vers la destination
 nav_guidance_around = Contournement d'un obstacle
+nav_leaving_building = D'abord, vers la sortie
 nav_guidance_detour = Court détour par des orbes
 nav_guidance_rejoin = Retour sur l'itinéraire de la destination
 nav_guidance_orbs_unavailable = Détours par les orbes indisponibles

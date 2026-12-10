@@ -108,6 +108,7 @@ void Runtime::register_readers()
         return std::move(sample.focus);
     });
     dispatcher_.add("choice", [this](const auto& c) { return dialogue_.choice(c); });
+    register_notice("questwindow", Notice::QuestWindow);
     dispatcher_.add("dialogue", [this](const auto& c) { return dialogue_.read(c); });
     register_notice("telop", Notice::Telop);
     register_notice("questcard", Notice::QuestCard);

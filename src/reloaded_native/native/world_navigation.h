@@ -106,6 +106,8 @@ struct WorldNavigationResponse {
     FieldResponse field;
     RaceResponse race;
     std::optional<RadarFocus> tracking_started;
+    // Why that target, for the log.
+    std::string tracking_reason;
     std::array<GuidanceCue, 2> explore_cues{};
     unsigned explore_cue_count{};
     std::optional<RadarFocus> explore_focus;

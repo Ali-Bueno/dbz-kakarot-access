@@ -446,6 +446,127 @@ void distant_walk_can_start_on_a_checked_prefix()
     require(false, "distant walking guidance must advance without exploring the entire local horizon");
 }
 
+// A house 6 m square around the origin, roofed, with one doorway on the side away from the goal.
+class HouseFixture final : public TerrainSource {
+public:
+    TerrainSample state{{0, 0, 110}, TerrainMovement::Ground, 40, 100, 45, 0.7, 10, 1};
+    bool door{true};
+    bool available{true};
+
+    static bool roofed(WorldPoint at) { return std::abs(at.x) < 340 && std::abs(at.y) < 340; }
+
+    std::optional<TerrainSample> sample(const ObjectRef&, const ObjectRef&) override
+    {
+        return available ? std::optional{state} : std::nullopt;
+    }
+    TerrainHit trace(TerrainProbe kind, const TerrainSample& sample, WorldPoint from, WorldPoint to) override
+    {
+        if (kind == TerrainProbe::Line && to.z > from.z) {
+            if (!roofed(from)) return {TerrainHitStatus::Clear};
+            return {TerrainHitStatus::Hit, {from.x, from.y, 400}, {0, 0, -1}, 400 - from.z};
+        }
+        if (kind == TerrainProbe::Line)
+            return {TerrainHitStatus::Hit, {from.x, from.y, 0}, {0, 0, 1}, from.z};
+        const auto steps = std::max(1, static_cast<int>(distance(from, to) / 5));
+        for (int i = 0; i <= steps; ++i) {
+            const auto t = static_cast<double>(i) / steps;
+            if (blocked(std::lerp(from.x, to.x, t), std::lerp(from.y, to.y, t), sample.radius))
+                return {TerrainHitStatus::Hit, {from.x, from.y, 50}, {1, 0, 0}, t * distance(from, to)};
+        }
+        return {TerrainHitStatus::Clear};
+    }
+    std::string_view reason() const override { return available ? "" : "fixture unavailable"; }
+    void release() override {}
+
+private:
+    bool blocked(double x, double y, double radius) const
+    {
+        const bool in_door = door && x < 0 && std::abs(y) < 90 - radius;
+        const bool side = std::abs(std::abs(x) - 300) < radius && std::abs(y) < 300 + radius && !in_door;
+        return side || (std::abs(std::abs(y) - 300) < radius && std::abs(x) < 300 + radius);
+    }
+};
+
+void a_player_inside_a_house_is_led_out_of_its_door()
+{
+    using namespace std::chrono_literals;
+    HouseFixture source;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, WorldPoint{6000, 0, 110}};
+    bool said{}, outside{}, through_the_door{};
+    for (unsigned i = 0; i < 4000 && source.state.position.x < 700; ++i) {
+        request.now += 100ms;
+        const auto result = route.update(request);
+        require(result.queries <= 16, "looking for the door exceeds the trace budget");
+        if (!result.waypoint) continue;
+        said |= result.leaving;
+        // Walk one stride toward the waypoint, as a running player does between two polls.
+        auto& at = source.state.position;
+        const auto range = ground_distance(at, *result.waypoint);
+        const auto stride = std::min(1.0, 60 / std::max(range, 1.0));
+        at = {std::lerp(at.x, result.waypoint->x, stride), std::lerp(at.y, result.waypoint->y, stride), 110};
+        through_the_door |= at.x < -300;
+        if (outside) require(!HouseFixture::roofed(at), "once out, the route went back into the house");
+        outside |= at.x < -380;
+    }
+    require(said, "the route never said it leads out of the house");
+    require(through_the_door, "the route must leave by the only door");
+    require(source.state.position.x >= 700, "once out, the route must go on to the target around the house");
+}
+
+void a_closed_house_is_given_up_once()
+{
+    using namespace std::chrono_literals;
+    HouseFixture source;
+    source.door = false;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, WorldPoint{6000, 0, 110}};
+    unsigned failures{};
+    TerrainResult result;
+    for (unsigned i = 0; i < 3000; ++i) {
+        request.now += 100ms;
+        result = route.update(request);
+        failures += result.reason == "no way out of the building found";
+        if (result.waypoint) source.state.position = *result.waypoint;
+    }
+    require(failures == 1, "a house without a way out must be searched once");
+    require(result.status == TerrainStatus::Fallback, "the straight beacon must remain when there is no way out");
+}
+
+void a_target_in_the_same_house_stays_inside()
+{
+    using namespace std::chrono_literals;
+    HouseFixture source;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, WorldPoint{200, 200, 110}};
+    for (unsigned i = 0; i < 200; ++i) {
+        request.now += 100ms;
+        const auto result = route.update(request);
+        require(!result.leaving, "a target under the same roof must not send the player out");
+        if (result.waypoint) source.state.position = *result.waypoint;
+    }
+    require(ground_distance(source.state.position, *request.goal) < 60, "the route must reach a target inside");
+}
+
+void a_jump_keeps_the_route()
+{
+    using namespace std::chrono_literals;
+    TerrainFixture source;
+    TerrainRoute route(source);
+    TerrainRequest request{true, world, pawn, 42, goal};
+    const auto before = route.update(request);
+    require(before.status == TerrainStatus::Route && before.waypoint, "the fixture must have a route");
+    source.available = false;
+    request.now += 500ms;
+    auto during = route.update(request);
+    request.now += 1000ms;
+    during = route.update(request);
+    require(during.status == TerrainStatus::Route && during.waypoint &&
+            distance(*during.waypoint, *before.waypoint) < 0.01, "a jump must not drop the route");
+    request.now += 600ms;
+    require(route.update(request).status == TerrainStatus::Fallback, "a lasting unknown state must fall back");
+}
+
 void unidentified_executables_do_not_invoke_collision()
 {
     for (const auto edition : {Edition::Original, Edition::Hd}) {
@@ -479,5 +600,9 @@ int main()
     an_npc_route_ends_beside_the_collision_body();
     walking_approach_uses_the_open_side_of_a_wall();
     distant_walk_can_start_on_a_checked_prefix();
+    a_player_inside_a_house_is_led_out_of_its_door();
+    a_closed_house_is_given_up_once();
+    a_target_in_the_same_house_stays_inside();
+    a_jump_keeps_the_route();
     unidentified_executables_do_not_invoke_collision();
 }

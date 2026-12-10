@@ -4,7 +4,10 @@
 
 namespace kakarot::native {
 
-enum class Notice { Reward, Telop, QuestCard, Intro, Place, Assault, BattleResult, Toast, FishResult, Count };
+enum class Notice { Reward, QuestWindow, Telop, QuestCard, Intro, Place, Assault, BattleResult, Toast, FishResult, Count };
+
+// The rewards listed on a side quest window (UAT_UIQuestSub), under their heading.
+std::string quest_rewards(Ui& ui, const ObjectRef& window);
 
 class Notices {
 public:
