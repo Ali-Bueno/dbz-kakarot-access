@@ -91,6 +91,18 @@ std::optional<unsigned> atlas_slot(const BookAndResults::Atlas& atlas, unsigned 
     return static_cast<unsigned>(index);
 }
 
+constexpr std::array<std::string_view, 6> detail_rows{
+    "Quest_Main_Clear_Detail00", "Quest_Main_Clear_Detail01", "Quest_Main_Clear_Detail02",
+    "Quest_Main_Clear_Detail03", "Quest_Main_Clear_Detail04", "Quest_Main_Clear_Detail05",
+};
+// Long enough for the breakdown to open after the button.
+constexpr auto details_open_time = 700ms;
+
+std::string detail_key(std::size_t bar, std::size_t row)
+{
+    return "detail/" + std::to_string(bar) + "/" + std::to_string(row);
+}
+
 bool roam(Ui& ui)
 {
     const auto minimap = ui.at_path(ui.root(UiRoot::Field), {"MapMng", "MinimapIns"});
@@ -305,6 +317,59 @@ std::string BookAndResults::digits(Ui& ui, const ObjectRef& owner)
     return value;
 }
 
+std::string BookAndResults::detail_line(Ui& ui, const ObjectRef& row)
+{
+    return phrase({ui.first_text(row, {"TextBox_Detail", "Txt_List"}), digits(ui, row), rank(ui, row)});
+}
+
+std::vector<std::string> BookAndResults::result_lines(const ReadContext& context, bool details_only)
+{
+    auto& ui = context.ui;
+    std::vector<std::string> lines;
+    const auto append = [&](std::string text) {
+        if (!text.empty()) lines.push_back(std::move(text));
+    };
+    for (const auto& bar : ui.children(results_owner_, "UIClearBar_List")) {
+        if (!ui.rendered(bar)) continue;
+        if (!details_only) append(phrase({ui.first_text(bar, {"TextBox_Item", "Txt_List"}), rank(ui, bar)}));
+        for (const auto member : detail_rows) {
+            const auto row = ui.child(bar, member);
+            if (ui.rendered(row)) append(detail_line(ui, row));
+        }
+    }
+    const auto total = ui.child(results_owner_, "UIQuestMainClearRank");
+    if (!details_only && ui.rendered(total)) {
+        if (const auto letter = rank(ui, total); !letter.empty())
+            append(phrase({context.language.text("results_total"), letter}));
+    }
+    return lines;
+}
+
+std::string BookAndResults::results_input(const ReadContext& context, int step, bool details)
+{
+    if (!context.ui.rendered(results_owner_)) return {};
+    if (details) {
+        details_due_ = context.now + details_open_time;
+        const auto bars = context.ui.children(results_owner_, "UIClearBar_List").size();
+        for (std::size_t i = 0; i < bars; ++i)
+            for (std::size_t j = 0; j < std::size(detail_rows); ++j) reported_.insert(detail_key(i, j));
+    }
+    if (step) {
+        details_due_.reset();
+        const auto lines = result_lines(context, false);
+        if (lines.empty()) return {};
+        if (step > 0) result_line_ = result_line_ >= lines.size() ? 1 : result_line_ + 1;
+        else result_line_ = result_line_ < 2 || result_line_ > lines.size() ? lines.size() : result_line_ - 1;
+        return phrase({lines[result_line_ - 1], format(context.language.text("status_pos"),
+                      {std::to_string(result_line_), std::to_string(lines.size())})});
+    }
+    if (!details_due_ || context.now < *details_due_) return {};
+    details_due_.reset();
+    std::string text;
+    for (const auto& line : result_lines(context, true)) text = phrase({text, line});
+    return text;
+}
+
 Focus BookAndResults::results(const ReadContext& context)
 {
     auto& ui = context.ui;
@@ -326,16 +391,14 @@ Focus BookAndResults::results(const ReadContext& context)
     focus.no_requeue = false;
     if (!results_start_) results_start_ = quiet_since_ = context.now;
     const bool expired = context.now - *results_start_ >= 5s;
+    // The breakdown is drawn complete; it has no reveal to wait for.
+    const bool details_expired = context.now - *results_start_ >= 1500ms;
     const auto append = [&](std::string key, std::string text) {
         if (text.empty() || reported_.contains(key)) return;
         pending_lines_.push_back(std::move(key));
         focus.announcements.push_back(std::move(text));
     };
     append("screen", context.language.header(6));
-    constexpr std::string_view details[] = {
-        "Quest_Main_Clear_Detail00", "Quest_Main_Clear_Detail01", "Quest_Main_Clear_Detail02",
-        "Quest_Main_Clear_Detail03", "Quest_Main_Clear_Detail04", "Quest_Main_Clear_Detail05",
-    };
     const auto bars = ui.children(host, "UIClearBar_List");
     for (std::size_t i = 0; i < bars.size(); ++i) {
         const auto& bar = bars[i];
@@ -346,15 +409,15 @@ Focus BookAndResults::results(const ReadContext& context)
             const auto letter = rank(ui, bar);
             if (!letter.empty() || expired) append(std::move(key), phrase({name, letter}));
         }
-        for (std::size_t j = 0; j < std::size(details); ++j) {
-            key = "detail/" + std::to_string(i) + "/" + std::to_string(j);
+        for (std::size_t j = 0; j < std::size(detail_rows); ++j) {
+            key = detail_key(i, j);
             if (reported_.contains(key)) continue;
-            const auto row = ui.child(bar, details[j]);
+            const auto row = ui.child(bar, detail_rows[j]);
             if (!ui.rendered(row)) continue;
             const auto label = ui.first_text(row, {"TextBox_Detail", "Txt_List"});
             if (label.empty()) continue;
             const auto letter = rank(ui, row);
-            if (letter.empty() && !expired) continue;
+            if (letter.empty() && !details_expired) continue;
             append(std::move(key), phrase({j == 0 ? name : std::string{}, label, digits(ui, row), letter}));
         }
     }
@@ -394,6 +457,8 @@ void BookAndResults::clear_results()
     visible_lines_.clear();
     reported_.clear();
     pending_lines_.clear();
+    details_due_.reset();
+    result_line_ = 0;
 }
 
 void BookAndResults::reset()

@@ -22,6 +22,8 @@ public:
 
     Focus book(const ReadContext& context);
     Focus results(const ReadContext& context);
+    // Step through the result lines, or read the score breakdown the player just opened.
+    std::string results_input(const ReadContext& context, int step, bool details);
     void set_foreground(const Focus& focus, bool announced = true);
     void reset();
 
@@ -30,6 +32,8 @@ private:
     std::string rank(Ui& ui, const ObjectRef& owner);
     std::string digits(Ui& ui, const ObjectRef& owner);
     void clear_results();
+    std::vector<std::string> result_lines(const ReadContext& context, bool details_only);
+    std::string detail_line(Ui& ui, const ObjectRef& row);
 
     Unreal421* engine_;
     AtlasReader atlas_reader_;
@@ -44,6 +48,8 @@ private:
     std::vector<std::string> visible_lines_;
     std::unordered_set<std::string> reported_;
     std::vector<std::string> pending_lines_;
+    std::optional<Clock::time_point> details_due_;
+    std::size_t result_line_{};
 };
 
 }

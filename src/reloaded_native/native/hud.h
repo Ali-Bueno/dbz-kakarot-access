@@ -2,6 +2,8 @@
 
 #include "reader.h"
 
+#include <functional>
+
 namespace kakarot::native {
 
 enum class QuestKind { Main, Sub };
@@ -44,6 +46,26 @@ private:
     Clock::time_point since_{};
     Clock::time_point next_{};
     bool seeded_{};
+};
+
+// Tells when a support character's assist becomes available again after a use.
+class SupportGauges {
+public:
+    using Playing = std::function<std::optional<bool>(const ObjectRef& widget, const ObjectRef& animation)>;
+
+    explicit SupportGauges(Playing playing = {}) : playing_(std::move(playing)) {}
+    bool recovered(const ReadContext& context);
+    void reset();
+
+private:
+    struct Slot {
+        ObjectRef widget;
+        std::optional<bool> full;
+    };
+    Playing playing_;
+    std::array<Slot, 2> slots_;
+    Clock::time_point next_{};
+    Clock::time_point seen_{};
 };
 
 class BattleHealth {

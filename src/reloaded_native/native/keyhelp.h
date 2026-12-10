@@ -16,6 +16,8 @@ public:
     std::string read(const ReadContext& context, OptionsMenus& options);
     std::string observe(const ReadContext& context, OptionsMenus& options, std::string_view screen);
     void reset();
+    // The button-help bar shows this label.
+    static bool shows(Ui& ui, std::string_view label);
 
 private:
     struct Row {

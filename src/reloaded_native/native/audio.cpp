@@ -121,12 +121,13 @@ struct CueAudio::Impl {
     WaveCue reached;
     WaveCue item;
     WaveCue enemy;
+    WaveCue support;
     WaveCue sine;
     bool tone_playing{};
 
     ~Impl()
     {
-        for (const auto* cue : {&beacon, &reached, &item, &enemy, &sine}) {
+        for (const auto* cue : {&beacon, &reached, &item, &enemy, &support, &sine}) {
             if (cue->voice) cue->voice->DestroyVoice();
         }
         if (master) master->DestroyVoice();
@@ -141,6 +142,7 @@ struct CueAudio::Impl {
             return false;
         read_wave(sounds / L"item.wav", item);
         read_wave(sounds / L"enemy.wav", enemy);
+        read_wave(sounds / L"support.wav", support);
         make_tone(sine);
 
         const auto apartment = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -163,6 +165,7 @@ struct CueAudio::Impl {
         // A missing optional category cue stays silent without affecting the beacon.
         if (!item.pcm.empty()) create_voice(item);
         if (!enemy.pcm.empty()) create_voice(enemy);
+        if (!support.pcm.empty()) create_voice(support);
         // XAudio supplies the standard mono mapping up through eight output channels.
         return channels <= 8 || spatialize(sine, 0.0f);
     }
@@ -226,6 +229,7 @@ bool CueAudio::cue(std::string_view name, float pan, float gain, float pitch) no
     if (!mixer_) return false;
     if (name == "item") return mixer_->play(mixer_->item, pan, gain, pitch);
     if (name == "enemy") return mixer_->play(mixer_->enemy, pan, gain, pitch);
+    if (name == "support") return mixer_->play(mixer_->support, pan, gain, pitch);
     return false;
 }
 

@@ -180,6 +180,15 @@ void results_queue_after_settle_and_sort_digits(const Language& language)
     require(reader.results(context).announcements == focus.announcements, "deferred result lines remain available");
     reader.set_foreground(focus, true);
     require(reader.results(context).announcements.empty(), "accepted result lines queue once");
+
+    require(reader.results_input(context, 1, false) == "Goku vs. Raditz, S, 1 of 4" &&
+            reader.results_input(context, 1, false) == "Max combo, 40, B, 2 of 4" &&
+            reader.results_input(context, -1, false) == "Goku vs. Raditz, S, 1 of 4" &&
+            reader.results_input(context, -1, false) == "Total, A, 4 of 4", "step through the result lines");
+    require(reader.results_input(context, 0, true).empty(), "wait for the breakdown to open");
+    context.now += 700ms;
+    require(reader.results_input(context, 0, false) == "Max combo, 40, B" &&
+            reader.results_input(context, 0, false).empty(), "read the breakdown once");
     ui.node(screen).visible = false;
     require(!reader.results(context).owner, "a closed result releases the foreground");
 }

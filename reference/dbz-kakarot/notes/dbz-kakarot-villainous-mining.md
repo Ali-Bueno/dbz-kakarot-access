@@ -74,5 +74,18 @@ Live checklist:
   first. The refined ores are items 51003 / 51006 / 51009 (*Hierro refinado*, *Plata refinada*,
   *Oro refinado*) and come from the `Ore_Rare*_Fixed` rows.
 - Deposits take the 1 km map cap and the empty-group rescue instead of the 300 m collectible
-  cap. A mined-out deposit drops out (`InteractState` Taken), as before.
+  cap. A mined-out deposit drops out (see below; **not** through `InteractState`).
+
+### Broken deposits (Ghidra, Original, 2026-12-10)
+
+- A deposit breaks through the explode path (vtable slot 0x141185bc0): byte `0x545 = 1`, then
+  `SetShown(0)` (`FUN_1411938b0`) hides `MiningPointStaticMeshComp` and turns its collision and the
+  interact sphere's off. `InteractState` (0x348) stays at `State_Wait`, so the radar kept listing it.
+- The tick (`FUN_14119ab70`) hides every deposit past 450 m too (`TickIntervalTbl`, row
+  `MineralMiningPoint`). Hence the radar's rule: mesh hidden nearer than 400 m = mined, remembered
+  until the mesh shows again. The mesh is reflected, so one rule serves both editions.
+- It breaks on a ki blast (`OnComponentHit` with a projectile) or on the interact action 185
+  (`ActionPointMineral`). `CanInteract` (`FUN_14117c920`) refuses when it is already broken, when
+  `MoveState` (0x1180) has byte 0x238 or 0x628 set, or when the gauge at `AttributeComponent+0x130`
+  (which one is unproven) is at or below a threshold.
 - The deposit group marker has no taken state and arrives with the wide radius.

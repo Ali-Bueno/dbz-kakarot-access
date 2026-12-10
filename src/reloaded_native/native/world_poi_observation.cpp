@@ -58,6 +58,7 @@ constexpr std::string_view enemy_status = "/Script/AT.ATEnemyStatus";
 constexpr std::string_view particle_type = "/Script/Engine.ParticleSystemComponent";
 constexpr double local_range = 30'000;
 constexpr double map_range = 100'000;
+constexpr double mesh_shown_within = 40'000;
 constexpr unsigned scan_budget = 24;
 constexpr unsigned bank_budget = 3;
 constexpr unsigned maintenance_budget = 12;
@@ -469,6 +470,16 @@ std::string WorldPoiObservation::resolve(std::string_view id)
     return text;
 }
 
+// A broken deposit keeps InteractState at Wait; the game only hides its mesh. It also hides every
+// deposit past 450 m (TickIntervalTbl, MineralMiningPoint), so a hidden far one proves nothing.
+bool WorldPoiObservation::mined_out(Ui& ui, const ObjectRef& deposit, double range_cm)
+{
+    const auto visible = ui.integer(ui.child(deposit, "MiningPointStaticMeshComp"), "bVisible");
+    if (visible == 1) mined_.erase(deposit.generation);
+    else if (visible == 0 && range_cm < mesh_shown_within) mined_.insert(deposit.generation);
+    return mined_.contains(deposit.generation);
+}
+
 std::string WorldPoiObservation::character_name(Ui& ui, const ObjectRef& actor)
 {
     auto label = resolve(ui.property_text(actor, "speakerID"));
@@ -489,6 +500,7 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
     if (!point || !finite(*point)) return {};
     const auto range_cm = distance(player, *point);
     if (!std::isfinite(range_cm) || (catalog && range_cm > range(state->kind, bank))) return {};
+    if (state->kind == WorldPoiKind::Mining && mined_out(ui, actor, range_cm)) return {};
     WorldPoi poi{actor, *point, state->kind, {}, state->label_key, state->stateful, state->rare, {}, {}};
     poi.living = bank == Npcs || bank == QuestTeachers || bank == TownTeachers ||
         bank == Animals || bank == Enemies || bank == Drones;
@@ -693,6 +705,7 @@ void WorldPoiObservation::reset()
     published_.clear();
     pending_.clear();
     names_.clear();
+    mined_.clear();
     next_.reset();
     bank_ = offset_ = prune_ = 0;
     lookups_ = name_budget;

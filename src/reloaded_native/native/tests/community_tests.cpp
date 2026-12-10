@@ -1,4 +1,5 @@
 #include "../community.h"
+#include "../emblem_names.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -189,8 +190,19 @@ void board_reads_placement_cursor_and_yields_to_grid(const Language& language, b
 
 }
 
+void emblems_name_their_character()
+{
+    const auto name = [](std::string_view code) {
+        return emblem_name("/Game/Art/UI/Charicon_Ev/Ev_" + std::string(code)).name;
+    };
+    require(name("Kme00_00_00") == "Turtle" && name("Geg00_00_00") == "Guru" && name("God00_00_00") != "Guru",
+            "portrait codes name the character shown");
+    require(name("A1800_00_00") == "Android 18" && name("Zzz99_00_00") == "Zzz99", "unknown codes stay visible");
+}
+
 int main(int argc, char** argv)
 {
+    emblems_name_their_character();
     require(argc == 2, "pass the mod language directory");
     Language language;
     require(language.load(argv[1], "en"), "failed to load the English mod strings");

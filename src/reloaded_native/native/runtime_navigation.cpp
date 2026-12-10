@@ -154,7 +154,22 @@ void Runtime::log_route(const std::optional<TerrainResult>& terrain, Clock::time
     route_logged_at_ = now;
     if (repeat) return;
     log("[KakarotAccess.Reloaded] " + line +
-        (terrain->movement == TerrainMovement::Flying ? " (flying)" : " (on foot)"));
+        (terrain->movement == TerrainMovement::Flying ? " (flying)" : " (on foot)") +
+        (fallback ? player_state() : std::string{}));
+}
+
+// What the route reader sees of the player, for a fallback whose cause is the player's own state.
+std::string Runtime::player_state()
+{
+    const auto shown = ui_.at_path(ui_.root(UiRoot::Field), {"MapMng", "MinimapIns", "PlayerIns"});
+    const auto controlled = ui_.at_path(ui_.root(UiRoot::Hud), {"PlayerOwner", "Pawn"});
+    const auto number = [&](const ObjectRef& owner, std::string_view member) {
+        const auto value = ui_.integer(owner, member);
+        return value ? std::to_string(*value) : std::string("?");
+    };
+    return "; minimap player " + ui_.name(shown) + ", controlled " + ui_.name(controlled) + ", movement " +
+        number(ui_.child(shown, "CharacterMovement"), "MovementMode") + ", collision " +
+        number(shown, "bActorEnableCollision") + ", riding " + number(shown, "RidingState");
 }
 
 void Runtime::play_cue(const GuidanceCue& cue)

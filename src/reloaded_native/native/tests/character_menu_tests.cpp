@@ -1,4 +1,5 @@
 #include "../character_menus.h"
+#include "../hud.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -92,7 +93,7 @@ struct FixtureUi final : Ui {
     std::string property_text(const ObjectRef&, std::string_view) override { return {}; }
     std::string name(const ObjectRef&) override { return {}; }
     std::string kind(const ObjectRef& owner) override { return live(owner) ? node(owner).type : ""; }
-    std::string path(const ObjectRef&) override { return {}; }
+    std::string path(const ObjectRef&) override { return "/Engine/Transient"; }
     std::string text(const ObjectRef& owner) override { return live(owner) ? node(owner).label : ""; }
     std::optional<std::uint8_t> visibility(const ObjectRef& owner) override
     {
@@ -259,6 +260,43 @@ void skill_tree_relays_owned_costs_and_rendered_lock(const Language& language, b
             "unknown node identity falls back to the displayed padlock");
 }
 
+void skill_tree_tells_the_zoom(const Language& language)
+{
+    FixtureUi ui;
+    CharacterMenus reader({}, [](std::string_view id) {
+        return std::optional<std::string>{id == "comm_panel_zoomin" ? "Zoom In" : "Zoom Out"};
+    });
+    const auto bar = ui.add("Xcmn_Keyhelp_C");
+    const auto help = ui.attach(bar, "Txt_Keyhelp_02", "Zoom Out");
+    const ReadContext context{ui, language, {}};
+    require(reader.tree_zoom(context, true).empty(), "opening the skill tree does not announce its zoom");
+    ui.node(help).label = "Zoom In";
+    require(reader.tree_zoom(context, true) == "zoomed out" && reader.tree_zoom(context, true).empty(),
+            "offering to zoom in means the tree is zoomed out");
+    ui.node(help).label = "Zoom Out";
+    require(reader.tree_zoom(context, true) == "zoomed in", "the zoom is announced both ways");
+}
+
+void support_cue_follows_a_recharge(const Language& language)
+{
+    FixtureUi ui;
+    bool full = true;
+    SupportGauges gauges([&](const ObjectRef&, const ObjectRef&) { return std::optional{full}; });
+    const auto hud = ui.add("Battle_Hud_P_Main_C");
+    const auto support = ui.attach(hud, "WL_BattleHudSpo00");
+    ui.attach(support, "WA_FullSupport");
+    ReadContext context{ui, language, Clock::time_point{1h}};
+    const auto recovered = [&] {
+        context.now += 250ms;
+        return gauges.recovered(context);
+    };
+    require(!recovered(), "a support ready from the start is not news");
+    full = false;
+    require(!recovered(), "using the support is silent");
+    full = true;
+    require(recovered() && !recovered(), "the recharge cues once");
+}
+
 }
 
 int main(int argc, char** argv)
@@ -273,5 +311,7 @@ int main(int argc, char** argv)
     skill_palette_preserves_empty_slots(language);
     skill_tree_relays_owned_costs_and_rendered_lock(language, false);
     skill_tree_relays_owned_costs_and_rendered_lock(language, true);
+    skill_tree_tells_the_zoom(language);
+    support_cue_follows_a_recharge(language);
     std::cout << "Character menu fixtures passed\n";
 }

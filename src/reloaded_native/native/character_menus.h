@@ -10,9 +10,14 @@ class CharacterMenus {
 public:
     using Glyph = std::function<std::string(const ReadContext&, std::string_view)>;
 
-    explicit CharacterMenus(Glyph glyph = {}) : glyph_(std::move(glyph)) {}
+    using Message = std::function<std::optional<std::string>(std::string_view id)>;
+
+    explicit CharacterMenus(Glyph glyph = {}, Message message = {})
+        : glyph_(std::move(glyph)), message_(std::move(message)) {}
     Focus skill_custom(const ReadContext& context);
     Focus skill_tree(const ReadContext& context);
+    // "Zoomed in" / "zoomed out" when the skill tree's zoom has just changed.
+    std::string tree_zoom(const ReadContext& context, bool tree_open);
     Focus status(const ReadContext& context);
     Focus roster(const ReadContext& context);
     Focus party(const ReadContext& context);
@@ -26,6 +31,8 @@ private:
     std::string button(const ReadContext& context, const ObjectRef& icon);
 
     Glyph glyph_;
+    Message message_;
+    std::optional<bool> tree_zoomed_out_;
     ObjectRef foreground_;
     ObjectRef status_owner_;
     std::size_t stat_block_{};

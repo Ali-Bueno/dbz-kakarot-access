@@ -28,6 +28,7 @@ notes are the evidence behind them.
 | [Pak index (offline)](dbz-kakarot-pak-index.md) | 348k asset paths grep-able without launching the game; `LoadAllAssetsBefore*` must stay 0 |
 | [UI map](dbz-kakarot-ui-map.md) | Full UI/menu/dialogue/combat/nav structure from the CXX header dump |
 | [Input icons reference](dbz-kakarot-input-icons-ref.md) | The inline `<inputicon>` / KeyConfig glyph system |
+| [Soul emblem names](dbz-kakarot-soul-emblem-names.md) | Portrait code to character, checked against the decoded portraits |
 | [NPC names](dbz-kakarot-npc-names.md) | The resolver: feed `GetCharacterName` the **speakerID**, not the bare code — localized names for everyone |
 | [Item names](dbz-kakarot-item-names.md) | Naming collectibles / Dragon Balls: the chain is mapped, the last hop is untested |
 | [Reloaded-II port evaluation](reloaded-port-evaluation.md) | Moving off UE4SS: what buu420 published (no Kakarot port; Sparking Instinct is native C++ via Reloaded-II, no license), what carries over, suggested path |

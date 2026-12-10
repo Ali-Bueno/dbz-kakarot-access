@@ -560,7 +560,8 @@ void companion_cycle_only_admits_visible_allies()
     nav.observe(ui, {.gameplay = true});
     const auto companion = nav.cycle_companion(ui);
     check(companion.notice == CompanionNotice::Tracking && companion.focus &&
-          companion.focus->identity == ally.generation && companion.focus->count == 1,
+          companion.focus->identity == ally.generation && companion.focus->count == 1 &&
+          companion.focus->label_key == "cat_companion",
           "companion cycling excludes hidden party actors and enemies");
     check(nav.cycle_companion(ui).notice == CompanionNotice::Quest,
           "cycling beyond the last visible ally returns to quest mode");

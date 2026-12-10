@@ -89,12 +89,14 @@ private:
     void play_cue(const GuidanceCue& cue);
     void log_route(const std::optional<TerrainResult>& terrain, Clock::time_point now);
     std::string race_status() const;
+    std::string player_state();
 
     Unreal421& engine_;
     std::filesystem::path mod_directory_;
     std::filesystem::path log_path_;
     std::filesystem::path user_data_;
     UnrealUi ui_;
+    std::shared_ptr<DialogueEngine> engine_calls_;
     Language language_;
     Settings settings_;
     Speech speech_;
@@ -120,6 +122,7 @@ private:
     Notices notices_;
     QuestHud quest_;
     BattleHealth battle_;
+    SupportGauges support_;
     Descriptions descriptions_;
     Dialogue dialogue_;
     UnrealMapEngine map_engine_;

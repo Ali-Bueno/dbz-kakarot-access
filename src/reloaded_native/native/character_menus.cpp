@@ -1,4 +1,5 @@
 #include "character_menus.h"
+#include "keyhelp.h"
 
 #include <algorithm>
 #include <array>
@@ -408,6 +409,19 @@ Focus CharacterMenus::skill_tree(const ReadContext& context)
     return focus;
 }
 
+std::string CharacterMenus::tree_zoom(const ReadContext& context, bool tree_open)
+{
+    if (!tree_open) tree_zoomed_out_.reset();
+    if (!tree_open || !message_) return {};
+    // The zoom is native state; the button-help bar names the opposite action.
+    const auto label = [&](std::string_view id) { return message_(id).value_or(std::string{}); };
+    const bool out = KeyHelp::shows(context.ui, label("comm_panel_zoomin"));
+    if (!out && !KeyHelp::shows(context.ui, label("comm_panel_zoomout"))) return {};
+    const auto before = std::exchange(tree_zoomed_out_, out);
+    if (!before || *before == out) return {};
+    return context.language.text(out ? "skilltree_zoomed_out" : "skilltree_zoomed_in");
+}
+
 std::string CharacterMenus::button(const ReadContext& context, const ObjectRef& icon)
 {
     auto& ui = context.ui;
@@ -567,6 +581,7 @@ void CharacterMenus::reset()
 {
     foreground_ = status_owner_ = {};
     stat_block_ = 0;
+    tree_zoomed_out_.reset();
     clear_party();
     clear_palette();
 }

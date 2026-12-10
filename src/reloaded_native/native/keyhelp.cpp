@@ -94,6 +94,12 @@ std::vector<KeyHelp::Row> KeyHelp::rows(Ui& ui)
     return {};
 }
 
+bool KeyHelp::shows(Ui& ui, std::string_view label)
+{
+    const auto entries = rows(ui);
+    return !label.empty() && std::ranges::find(entries, label, &Row::text) != entries.end();
+}
+
 std::string KeyHelp::describe(const ReadContext& context, OptionsMenus& options,
                               const std::vector<Row>& entries, bool include_movement)
 {

@@ -154,6 +154,44 @@ void QuestHud::reset()
     *this = {};
 }
 
+// The game loops WA_FullSupport on a support portrait while its recast gauge is full
+// (Ghidra 0x1414b6a10) and stops it when the assist is used.
+bool SupportGauges::recovered(const ReadContext& context)
+{
+    if (context.transition) {
+        reset();
+        return false;
+    }
+    if (!playing_ || context.now < next_) return false;
+    next_ = context.now + 250ms;
+    const auto hud = context.ui.first_on_screen("Battle_Hud_P_Main_C");
+    if (!hud) {
+        // A super attack hides the HUD for a few seconds; a longer absence is another battle.
+        if (context.now - seen_ >= 10s) slots_ = {};
+        return false;
+    }
+    seen_ = context.now;
+    bool any = false;
+    constexpr std::string_view members[] = {"WL_BattleHudSpo00", "WL_BattleHudSpo01"};
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        auto& slot = slots_[i];
+        const auto widget = context.ui.child(hud, members[i]);
+        if (widget != slot.widget) slot = {widget};
+        if (!context.ui.rendered(widget)) continue;
+        const auto full = playing_(widget, context.ui.child(widget, "WA_FullSupport"));
+        if (!full) continue;
+        any = any || (slot.full == false && *full);
+        slot.full = full;
+    }
+    return any;
+}
+
+void SupportGauges::reset()
+{
+    slots_ = {};
+    next_ = seen_ = {};
+}
+
 std::vector<std::string> BattleHealth::read(const ReadContext& context)
 {
     if (context.transition) {

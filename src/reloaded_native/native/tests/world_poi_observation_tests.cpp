@@ -293,6 +293,16 @@ void visible_pickups_and_enabled_exits()
     const auto ore = f.actor("MineralMiningPointRare_BP_C", "AccessPointItemBase");
     f.node(ore).integer["InteractState"] = 0;
     f.node(ore).text["item"] = "Refined Iron";
+    const auto mined = f.actor("MineralMiningPointNormal_BP_C", "AccessPointItemBase");
+    f.node(mined).integer["InteractState"] = 0;
+    const auto mined_mesh = f.add("StaticMeshComponent");
+    f.node(mined_mesh).integer["bVisible"] = 0;
+    f.node(mined).child["MiningPointStaticMeshComp"] = mined_mesh;
+    const auto distant = f.actor("MineralMiningPointNormal_BP_C", "AccessPointItemBase", {60'000, 0, 0});
+    f.node(distant).integer["InteractState"] = 0;
+    const auto distant_mesh = f.add("StaticMeshComponent");
+    f.node(distant_mesh).integer["bVisible"] = 0;
+    f.node(distant).child["MiningPointStaticMeshComp"] = distant_mesh;
     const auto stale = f.actor("Pool_Fruit_C", "AccessPointItemBase");
     f.node(stale).integer["InteractState"] = 2;
 
@@ -304,6 +314,8 @@ void visible_pickups_and_enabled_exits()
     const auto* named = find(rows, item);
     const auto* special = find(rows, medal);
     const auto* mineral = find(rows, ore);
+    require(!find(rows, mined) && find(rows, distant),
+            "a broken deposit leaves the radar; one hidden by distance stays");
     require(exit && exit->kind == WorldPoiKind::Exit && exit->label == "Goku's House" &&
             !find(rows, far_door) && find(rows, portal) && find(rows, portal)->kind == WorldPoiKind::Site,
             "a near enabled door is an exit, a far one is not, and a configured portal is a travel site");

@@ -1276,7 +1276,11 @@ struct WorldNavigation::Impl {
 
     std::optional<VisibleMarker> revalidate(Ui& ui, const VisibleMarker& marker)
     {
-        if (marker.label.category == Category::Companions) return companion(ui, marker.actor);
+        if (marker.label.category == Category::Companions) {
+            auto live = companion(ui, marker.actor);
+            if (live && live->display_name.empty()) live->display_name = marker.display_name;
+            return live;
+        }
         if (marker.poi) {
             if (auto current = poi.revalidate(source, ui, world, marker.actor, *marker.poi, *player))
                 return poi_marker(*current, *player);
@@ -1522,8 +1526,10 @@ struct WorldNavigation::Impl {
         if (!location || !finite(*location)) return std::nullopt;
         const auto range = distance(*player, *location);
         if (range > 30000.0) return std::nullopt;
-        return VisibleMarker{{}, actor, *location, {0, Category::Companions, "nav_companion"}, false,
-                             false, 0, range};
+        VisibleMarker mate{{}, actor, *location, {0, Category::Companions, "cat_companion"}, false,
+                           false, 0, range};
+        mate.display_name = poi.character_name(ui, actor);
+        return mate;
     }
 
     std::size_t group_start(std::size_t item) const
@@ -1586,11 +1592,7 @@ struct WorldNavigation::Impl {
         if (player) {
             const auto characters = ui.instances("AT_Character");
             for (const auto& actor : std::span(characters).first(std::min<std::size_t>(characters.size(), 256))) {
-                if (auto mate = companion(ui, actor)) {
-                    mate->display_name = poi.character_name(ui, actor);
-                    mate->label.key = "cat_companion";  // "nav_companion" carries Shift+F5's "%d of %d"
-                    menu.push_back(std::move(*mate));
-                }
+                if (auto mate = companion(ui, actor)) menu.push_back(std::move(*mate));
             }
             std::stable_sort(menu.begin(), menu.end(), [](const auto& a, const auto& b) {
                 if (a.label.category != b.label.category) return a.label.category < b.label.category;
@@ -1913,7 +1915,11 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
     if (state.map && map != state.map) state.close_field(true);
     state.map = map;
     auto pawn = ui.child(map, "PlayerIns");
-    if (!state.source.in_world(pawn)) pawn = ui.at_path(ui.root(UiRoot::Hud), {"PlayerOwner", "Pawn"});
+    // In a vehicle the controlled pawn is the vehicle: keep the minimap's character then.
+    const auto controlled = ui.at_path(ui.root(UiRoot::Hud), {"PlayerOwner", "Pawn"});
+    if (!state.source.in_world(pawn) ||
+        (state.source.in_world(controlled) && state.source.is_a(controlled, "/Script/AT.AT_Character")))
+        pawn = controlled;
     state.player_actor = pawn;
     state.player = state.source.in_world(pawn) ? state.source.vector(pawn, WorldVector::ActorLocation) : std::nullopt;
     state.field_open = state.player.has_value();

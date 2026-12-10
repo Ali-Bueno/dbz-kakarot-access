@@ -70,9 +70,14 @@ void CALLBACK write_log(PTP_CALLBACK_INSTANCE, void* pending) noexcept
 Runtime::Runtime(Unreal421& engine, const std::filesystem::path& mod_directory,
                  std::filesystem::path log_path, std::filesystem::path user_data)
     : engine_(engine), mod_directory_(mod_directory), log_path_(std::move(log_path)),
-      user_data_(std::move(user_data)), ui_(engine), community_(&engine), inventory_(engine),
-      options_(&engine), characters_([this](const auto& c, auto glyph) { return options_.glyph(c, glyph); }),
-      books_(&engine), minigames_(&engine), descriptions_(engine), dialogue_(&engine),
+      user_data_(std::move(user_data)), ui_(engine), engine_calls_(make_dialogue_engine(engine)),
+      community_(&engine, [this](std::string_view id) { return engine_calls_->message(id); }),
+      inventory_(engine),
+      options_(&engine), characters_([this](const auto& c, auto glyph) { return options_.glyph(c, glyph); },
+                  [this](std::string_view id) { return engine_calls_->message(id); }),
+      books_(&engine), minigames_(&engine),
+      support_([this](const auto& widget, const auto& animation) { return engine_calls_->animation_playing(widget, animation); }),
+      descriptions_(engine), dialogue_(&engine),
       map_engine_(engine), map_(&map_engine_), navigation_(engine)
 {
     register_readers();
@@ -247,6 +252,7 @@ void Runtime::suspend()
     tone_live_ = false;
     quest_.reset();
     battle_.reset();
+    support_.reset();
     descriptions_.reset();
     dialogue_.reset();
     map_.reset();
@@ -501,9 +507,19 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
     // The status sheet has no cursor of its own, so the d-pad steps the stat
     // blocks there (README); F11 / Shift+F11 do the same from the keyboard.
     constexpr std::uint16_t dpad_up = 0x0001, dpad_down = 0x0002;
-    const int pad_step = active == "status" ? ((pad.pressed & dpad_down) ? 1 : (pad.pressed & dpad_up) ? -1 : 0) : 0;
-    if (!changing && !(keys & Silence) && ((keys & (StatNext | StatPrevious)) || pad_step)) guarded("status", now, [&] {
-        auto text = characters_.status_step(context, pad_step ? pad_step : (keys & StatNext) ? 1 : -1);
+    const int pad_step = active == "status" || active == "results" ? ((pad.pressed & dpad_down) ? 1 : (pad.pressed & dpad_up) ? -1 : 0) : 0;
+    const int step = pad_step ? pad_step : (keys & StatNext) ? 1 : (keys & StatPrevious) ? -1 : 0;
+    if (!changing && !(keys & Silence) && active == "results") guarded("results", now, [&] {
+        constexpr std::uint16_t pad_x = 0x4000;
+        auto text = books_.results_input(context, step, (pad.pressed & pad_x) != 0);
+        if (!text.empty()) speech_.say(options_.format_markup(context, text), true, true);
+    });
+    if (!changing && !(keys & Silence)) guarded("skilltree", now, [&] {
+        auto text = characters_.tree_zoom(context, active == "skilltree");
+        if (!text.empty()) speech_.say(std::move(text), true, true);
+    });
+    if (!changing && !(keys & Silence) && active != "results" && step) guarded("status", now, [&] {
+        auto text = characters_.status_step(context, step);
         if (!text.empty()) speech_.say(options_.format_markup(context, text), true, true);
     });
     if (!changing && !(keys & Silence)) {
@@ -516,6 +532,8 @@ void Runtime::poll(const ControllerSnapshot& pad, const ControllerSnapshot& map_
         guarded("battle", now, [&] {
             for (auto& line : battle_.read(context))
                 speech_.say(std::move(line), false);
+            if (support_.recovered(context) && settings_.cues_enabled())
+                audio_.cue("support", 0.0f, static_cast<float>(settings_.cue_gain()));
         });
         guarded("action", now, [&] { read_action_prompt(context, active, now); });
         guarded("descriptions", now, [&] {

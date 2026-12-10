@@ -122,6 +122,7 @@ The title, save-slot and system menus, the HD transfer dialog, and gameplay guid
 | **L3 + R3** | Open / close the **config menu** |
 | **D-pad ↑↓ / ←→** (config menu) | Move between options / change a value |
 | **D-pad ↓ / ↑** (status sheet) | Step through the stat blocks |
+| **D-pad ↓ / ↑** (results screen) | Step through the ranks line by line; **X / Square** reads the score breakdown it opens |
 | **Select + Y** (world map) | Open zone travel (Y = Triangle) |
 | **D-pad ↑ / ↓** (world map) | Move between zones — **hold** to keep stepping |
 | **X** (world map) | Travel to the selected zone (X = A on Xbox) |
@@ -156,7 +157,7 @@ Handy shortcuts that mirror or complement the controller — not required to pla
 | **F10** | Repeat the current objective in words (the same as **L3 + Y**) |
 | **F8** | Speech test (also names the active screen reader) |
 | **Ctrl+F8** | Silence speech immediately |
-| **F11 / Shift+F11** | Next / previous stat block on the status sheet |
+| **F11 / Shift+F11** | Next / previous stat block on the status sheet, or line on the results screen |
 | **Ctrl+M** | Toggle the menu reader on/off |
 | **Ctrl+F7** | Save a screen census to `Logs` for bug reports |
 

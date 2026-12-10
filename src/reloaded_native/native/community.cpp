@@ -1,5 +1,7 @@
 #include "community.h"
 
+#include "emblem_names.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -154,39 +156,6 @@ std::vector<ObjectRef> texture_parameters(Unreal421& engine, const ObjectRef& ma
             refs.push_back(object);
     }
     return refs;
-}
-
-std::string character_name(std::string_view path)
-{
-    const auto folder = path.find("/Charicon_");
-    if (folder == std::string_view::npos) return {};
-    const auto slash = path.find('/', folder + 1);
-    if (slash == std::string_view::npos) return {};
-    const auto start = path.find('_', slash + 1);
-    if (start == std::string_view::npos) return {};
-    const auto first = path.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", start + 1);
-    const auto token = path.substr(start + 1, first == std::string_view::npos ? first : first - start - 1);
-    constexpr std::pair<std::string_view, std::string_view> names[] = {
-        // Romaji tokens: Krr = Kuririn (Krillin), Krn = Karin (Korin).
-        {"Gok", "Goku"}, {"Ghn", "Gohan"}, {"Gtn", "Goten"}, {"Vgt", "Vegeta"}, {"Trk", "Trunks"},
-        {"Pcl", "Piccolo"}, {"Krr", "Krillin"}, {"Ymc", "Yamcha"}, {"Tsh", "Tien"},
-        {"Coz", "Chiaotzu"}, {"Chi", "Chi-Chi"}, {"Brm", "Bulma"}, {"Vdl", "Videl"},
-        {"Mrs", "Master Roshi"}, {"Mbo", "Majin Buu"}, {"Dbl", "Dabura"}, {"Bbd", "Babidi"},
-        {"Spp", "Spopovich"}, {"Ymu", "Yamu"}, {"Ers", "Erasa"}, {"Frz", "Frieza"},
-        {"Mfr", "Mecha Frieza"}, {"Kcl", "King Cold"}, {"Cel", "Cell"}, {"Cej", "Cell Jr."},
-        {"Rdt", "Raditz"}, {"Npa", "Nappa"}, {"Sbm", "Saibaman"}, {"Gny", "Ginyu"},
-        {"Rcm", "Recoome"}, {"Brt", "Burter"}, {"Jes", "Jeice"}, {"Gld", "Guldo"}, {"Cui", "Cui"},
-        {"Ddr", "Dodoria"}, {"Zbn", "Zarbon"}, {"Apr", "Appule"}, {"Dnd", "Dende"},
-        {"Nil", "Nail"}, {"Kbt", "Kibito"}, {"Kki", "King Kai"}, {"Kym", "King Yemma"},
-        {"Mpp", "Mr. Popo"}, {"Mst", "Mr. Satan"}, {"Okg", "Ox-King"}, {"Oln", "Oolong"},
-        {"Lnc", "Launch"}, {"Yjr", "Yajirobe"}, {"Krn", "Korin"}, {"Upa", "Upa"}, {"Mrn", "Marron"},
-        {"Plf", "Pilaf"}, {"Mai", "Mai"}, {"Shu", "Shu"}, {"Bee", "Bee"}, {"Bbl", "Bubbles"},
-        {"Geg", "Gregory"}, {"Srn", "Shenron"}, {"Tpp", "Mercenary Tao"}, {"Pui", "Pui Pui"},
-        {"Ykn", "Yakon"}, {"Wis", "Whis"},
-    };
-    for (const auto& [key, name] : names)
-        if (token == key) return std::string(name);
-    return std::string(token);
 }
 
 bool board_mode(std::int32_t mode)
@@ -381,6 +350,17 @@ std::string_view action_key(bool tutorial, bool known, bool held, bool occupied,
 
 }
 
+std::string Community::game_name(std::string_view id, std::string fallback)
+{
+    if (id.empty() || !message_) return fallback;
+    if (const auto found = names_.find(std::string(id)); found != names_.end()) return found->second;
+    const auto message = message_(id);
+    // An id the game does not know comes back empty or unchanged.
+    auto name = message && *message != id ? speak_text(*message) : std::string{};
+    if (name.empty()) name = std::move(fallback);
+    return names_[std::string(id)] = std::move(name);
+}
+
 Community::Face Community::face(Ui& ui, const ObjectRef& emblem)
 {
     if (!engine_ || !ui.rendered(emblem)) return {};
@@ -390,8 +370,8 @@ Community::Face Community::face(Ui& ui, const ObjectRef& emblem)
     if (!resource) return {};
     if (ui.kind(resource) != "MaterialInstanceDynamic") return {false, {}};
     for (const auto& texture : texture_parameters(*engine_, resource)) {
-        auto name = character_name(ui.path(texture));
-        if (!name.empty()) return {true, std::move(name)};
+        auto emblem = emblem_name(ui.path(texture));
+        if (!emblem.name.empty()) return {true, game_name(emblem.message, std::move(emblem.name))};
     }
     return {true, {}};
 }
@@ -891,7 +871,7 @@ void Community::clear_board()
 
 void Community::reset()
 {
-    *this = Community(engine_);
+    *this = Community(engine_, std::move(message_));
 }
 
 }

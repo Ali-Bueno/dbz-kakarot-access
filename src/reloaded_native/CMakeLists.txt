@@ -17,6 +17,7 @@ add_library(kakarot_native_ui STATIC
     native/book_and_results.cpp
     native/character_menus.cpp
     native/community.cpp
+    native/emblem_names.cpp
     native/descriptions.cpp
     native/dialogue.cpp
     native/field_menu.cpp

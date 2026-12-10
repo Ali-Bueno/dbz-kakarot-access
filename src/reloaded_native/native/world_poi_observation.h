@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace kakarot::native {
 
@@ -52,6 +53,7 @@ private:
     };
 
     std::string resolve(std::string_view id);
+    bool mined_out(Ui& ui, const ObjectRef& deposit, double range_cm);
     void sweep(WorldNavigationSource& source, Ui& ui, WorldPoint player, GuidanceTime now);
     std::optional<WorldPoi> read(WorldNavigationSource& source, Ui& ui, ObjectRef indexed,
                                   std::size_t bank, WorldPoint player, bool catalog);
@@ -62,6 +64,7 @@ private:
     std::vector<WorldPoi> published_;
     std::vector<ObjectRef> pending_;
     std::unordered_map<std::string, std::string> names_;
+    std::unordered_set<std::uint64_t> mined_;
     std::optional<GuidanceTime> next_;
     std::size_t bank_{}, offset_{}, prune_{};
     std::uint64_t revision_{};

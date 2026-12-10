@@ -2,11 +2,17 @@
 
 #include "reader.h"
 
+#include <functional>
+#include <unordered_map>
+
 namespace kakarot::native {
 
 class Community {
 public:
-    explicit Community(Unreal421* engine = nullptr) : engine_(engine) {}
+    using Message = std::function<std::optional<std::string>(std::string_view id)>;
+
+    explicit Community(Unreal421* engine = nullptr, Message message = {})
+        : engine_(engine), message_(std::move(message)) {}
 
     Focus read(const ReadContext& context);
     std::string navigate(const ReadContext& context, std::uint16_t pressed);
@@ -38,6 +44,7 @@ private:
     };
 
     Face face(Ui& ui, const ObjectRef& emblem);
+    std::string game_name(std::string_view id, std::string fallback);
     Socket socket(const ReadContext& context, const ObjectRef& panel,
                   std::size_t index, std::size_t count);
     Focus grid(const ReadContext& context, bool choosing);
@@ -50,6 +57,8 @@ private:
     void queue(std::string text);
 
     Unreal421* engine_;
+    Message message_;
+    std::unordered_map<std::string, std::string> names_;
     ObjectRef foreground_;
     ObjectRef board_owner_;
     ObjectRef board_frame_;
