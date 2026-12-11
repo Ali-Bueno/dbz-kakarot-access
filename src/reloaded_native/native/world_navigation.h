@@ -108,6 +108,8 @@ struct WorldNavigationResponse {
     std::optional<RadarFocus> tracking_started;
     // Why that target, for the log.
     std::string tracking_reason;
+    // Log only: what a hunting area held when it was reached with no animal to track.
+    std::string hunt_report;
     std::array<GuidanceCue, 2> explore_cues{};
     unsigned explore_cue_count{};
     std::optional<RadarFocus> explore_focus;

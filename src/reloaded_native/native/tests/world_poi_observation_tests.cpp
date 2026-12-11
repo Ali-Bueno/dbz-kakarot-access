@@ -385,6 +385,25 @@ void wildlife_and_hostiles_need_distinct_positive_ownership()
             "hidden meshes and recycled actors cannot remain active aim or tracking candidates");
 }
 
+void story_fight_robots_are_not_characters()
+{
+    Fixture f;
+    f.is_hd = true;
+    const auto add = [&](const char* name) {
+        const auto who = f.actor(name, "QuestCharacter");
+        f.mesh(who);
+        f.node(who).integer["CurrentHiddenType"] = 0;
+        f.talk(who, {});
+        return who;
+    };
+    const auto robot = add("Enemy4");
+    const auto stranger = add("Stranger");
+    WorldPoiObservation reader;
+    const auto rows = scan(f, reader);
+    require(!find(rows, robot) && find(rows, stranger),
+            "a robot parked for a story fight is not listed, an unnamed character still is");
+}
+
 void active_fields_and_wind_entrances()
 {
     Fixture f;
@@ -554,6 +573,7 @@ int main()
     genuinely_present_named_characters();
     visible_pickups_and_enabled_exits();
     wildlife_and_hostiles_need_distinct_positive_ownership();
+    story_fight_robots_are_not_characters();
     active_fields_and_wind_entrances();
     authored_full_course_teachers();
     precise_available_unattended_shops();

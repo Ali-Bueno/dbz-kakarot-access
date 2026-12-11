@@ -17,7 +17,13 @@ struct ObjectRef
     std::uint64_t generation{};
 
     explicit operator bool() const { return address != 0; }
-    bool operator==(const ObjectRef&) const = default;
+    // The serial is left out: Unreal gives an object one only when something first points at it
+    // weakly, so the same object is seen without it and later with it. A generation never repeats.
+    bool operator==(const ObjectRef& other) const
+    {
+        return index == other.index && address == other.address && type == other.type &&
+               generation == other.generation;
+    }
 };
 
 // The engine adapter publishes and retires slots on the game thread. A registry
@@ -37,9 +43,19 @@ public:
             retire(index);
             return {};
         }
-        const auto current = resolve(index);
-        if (current.address == address && current.type == type && current.serial == serial)
-            return current;
+        const auto entry = entries_.find(index);
+        if (entry != entries_.end()) {
+            auto& current = entry->second;
+            const bool same = current.address == address && current.type == type;
+            // The first weak pointer to a live object gives it its serial. Replacing the reference
+            // then hid every loaded object of a class whose own serial had just appeared, and left
+            // class handles held by readers dead for the rest of the session.
+            if (same && !current.serial && serial) {
+                current.serial = serial;
+                ++late_serials_;
+            }
+            if (same && current.serial == serial) return current;
+        }
 
         retire(index);
         ObjectRef ref{index, address, type, serial, ++generation_};
@@ -58,6 +74,9 @@ public:
     {
         return ref && resolve(ref.index) == ref;
     }
+
+    // Objects that were already known when the game gave them a serial number.
+    std::uint64_t late_serials() const noexcept { return late_serials_; }
 
     std::vector<ObjectRef> for_class(std::uintptr_t type) const
     {
@@ -88,6 +107,7 @@ public:
 
 private:
     std::uint64_t generation_{};
+    std::uint64_t late_serials_{};
     std::unordered_map<std::uint32_t, ObjectRef> entries_;
     std::unordered_map<std::uintptr_t, std::unordered_set<std::uint32_t>> by_type_;
 };

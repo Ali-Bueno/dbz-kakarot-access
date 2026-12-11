@@ -283,3 +283,23 @@ the radar said "12 metros" forever and never said arrived (8 m radius to the cen
   Gohan's scripted points (`MoveTarget_Cpl002_02..06`) and a `SupportCrossTalkTrigger` sit nearby.
 - Prologue save for retesting: `Downloads\Kakarot save backup 2026-11-19 (prologue Area03 fishing)`.
 
+## Hunting (2026-12-11)
+
+From the assets (Area04 levels, `QuestHuntingConditionParam`) and an HD log; the fix is unplayed.
+
+- `C01_EVT_MAIN_03004` "¡Atrapa tres ciervos!" marks three **areas** (`Deers_Point` (81223, 96802),
+  `_Point2` (69474, 51152), `_Point3` (44439, 88412)). The deer are placed in two groups: 3 near
+  Point2, 5 near Point1. **Point3 has none**. Deer are `A015_BP_C` < `A007_BP_C` < `AnimalMob_Pawn_C`
+  with a `Deer_Component` (`AnimalType` 2; dinosaurs are 6).
+- The HUD row's name is a game message: `Npc_ex80` deer, `Npc_ex06` dinosaur (others in the table:
+  `Npc_ex699`, `Npc_ex1087`, `Animal_DLC7_Dino025A`). Comparing it with the resolved message works in
+  every language; `hunted_animals` in `world_navigation.cpp` lists the ones routed.
+- Target order: the nearest live animal of the species within the 300 m local range (kept unless
+  another is clearly nearer), then the nearest unsearched area; once all are searched, round again.
+
+## Story-fight robots (2026-12-11)
+
+`C01_EVT_MAIN_03003`: the fights start at `TriggerStaticActor_BP_C` volumes (33333, 86169, -7584),
+(28533, 52331, 1088), (82473, 108414, -3460). The `QuestCharacterBase_C` actors `Enemy1..9` enabled
+from phase _010 stand elsewhere: Enemy7 59 m under fight 2, Enemy8-9 38 m under fight 3, Enemy4-6 at
+fight 1. They are props, not targets, so the radar does not list a nameless `Enemy*` character.

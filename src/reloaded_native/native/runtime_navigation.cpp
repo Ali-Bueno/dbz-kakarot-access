@@ -247,6 +247,8 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
         if (guidance.tracking_started)
             log("[KakarotAccess.Reloaded] radar target -> " + std::string(guidance.tracking_started->label_key) + " at " +
                 std::to_string(guidance.tracking_started->position.distance_m) + " m (" + guidance.tracking_reason + ")");
+        if (!guidance.hunt_report.empty())
+            log("[KakarotAccess.Reloaded] hunting area reached: " + guidance.hunt_report);
         // Pushing without moving: tell the player once per episode how to get over it.
         if (guidance.terrain && guidance.terrain->stuck) {
             if (!route_stuck_spoken_) {
@@ -347,6 +349,9 @@ void Runtime::read_world(const ReadContext& context, const ControllerSnapshot& p
     if (!picker.summary.empty() || picker.notice == RadarNotice::Empty)
         log("[KakarotAccess.Reloaded] radar picker opened: " +
             (picker.summary.empty() ? std::string("nothing listed") : picker.summary));
+    if (picker.notice == RadarNotice::Selected && picker.focus)
+        log("[KakarotAccess.Reloaded] radar target -> " + std::string(picker.focus->label_key) + " at " +
+            std::to_string(picker.focus->position.distance_m) + " m (chosen in the picker)");
     controller_.block_pad(picker.lease_pad ? 125 : 0);
     // The poll sees a closing key (Enter, Escape, V) before the game pumps its
     // WM_KEYDOWN, so keep filtering until that key is released; otherwise the

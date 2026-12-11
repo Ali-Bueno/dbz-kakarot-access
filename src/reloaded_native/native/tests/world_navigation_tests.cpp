@@ -760,6 +760,69 @@ void dinosaur_checklist_tracks_the_visible_animal(bool hd)
           "reaching the hunt area hands the active objective back to the visible animal");
 }
 
+void a_deer_hunt_follows_the_nearest_deer_then_the_unsearched_areas(bool hd)
+{
+    Fixture ui(hd);
+    const auto map = ui.setup_field();
+    const auto area = [&](WorldPoint position) {
+        return ui.node(ui.add_marker(map, 24, position)).children.at("TargetActor");
+    };
+    const auto first = area({1000, 1000, 0}), second = area({21000, 1000, 0}), third = area({-39000, 1000, 0});
+    const auto add_deer = [&](WorldPoint position) {
+        const auto deer = ui.make("AT_MobAnimalBase");
+        const auto mesh = ui.make("SkinnedMeshComponent");
+        const auto species = ui.make("AnimalComponentBase");
+        ui.node(deer).children = {{"Mesh", mesh}, {"NpcComponent", species}};
+        ui.node(deer).integer["bHidden"] = 0;
+        ui.node(deer).vectors[WorldVector::ActorLocation] = position;
+        ui.node(mesh).children["SkeletalMesh"] = ui.make("SkeletalMesh");
+        ui.node(mesh).integer = {{"bVisible", 1}, {"bHiddenInGame", 0}};
+        ui.node(species).integer["AnimalType"] = 2;
+        ui.indexed["AT_MobAnimalBase"].push_back(deer);
+        return deer;
+    };
+    const auto near = add_deer({4000, 1000, 0});
+    const auto beside = add_deer({5000, 1000, 0});
+    const auto far = add_deer({-20000, 1000, 0});
+    std::array requirements{QuestItem{QuestKind::Main, "Deer", 0, 3}};
+    WorldNavigation nav(ui);
+    WorldNavigationObservation input{.gameplay = true, .requirements = requirements};
+    const auto run = [&](unsigned polls) {
+        for (unsigned i = 0; i < polls; ++i) {
+            nav.observe(ui, input);
+            input.now += 100ms;
+        }
+        return nav.tracking() ? nav.tracking()->identity : 0;
+    };
+    const auto move = [&](WorldPoint position) {
+        ui.node(ui.node(map).children.at("PlayerIns")).vectors[WorldVector::ActorLocation] = position;
+    };
+    move({3000, 1000, 0});
+    check(run(40) == near.generation && nav.tracking()->resolved_label == "Deer (0/3)",
+          "a deer hunt goes for the nearest deer, not for the area marker");
+    move({4600, 1000, 0});
+    check(run(10) == near.generation, "a deer a little nearer does not steal the radar");
+    ui.node(near).live = false;
+    requirements.front().have = 1;
+    check(run(40) == beside.generation, "after a catch the deer beside it is next, not one on the far side");
+    ui.node(beside).live = false;
+    requirements.front().have = 2;
+    check(run(40) == far.generation, "the last deer in reach is next");
+    ui.node(far).live = false;
+    check(run(40) == first.generation, "with no deer left the nearest area is followed");
+    move({1000, 1000, 0});
+    run(5);
+    check(run(5) == second.generation, "an empty area hands over to the nearest unsearched one");
+    move({4000, 1000, 0});
+    check(run(40) == second.generation, "leaving an empty area does not turn the player back to it");
+    move({21000, 1000, 0});
+    run(5);
+    check(run(40) == third.generation, "every area is searched before any is repeated");
+    move({-39000, 1000, 0});
+    run(5);
+    check(run(40) == first.generation, "once all are searched the round starts again");
+}
+
 void manual_sweep_waits_for_pickup_and_then_visits_the_next_owned_marker()
 {
     Fixture ui;
@@ -1087,6 +1150,8 @@ int main()
         visible_checklist_item_can_override_generic_quest_markers();
         dinosaur_checklist_tracks_the_visible_animal(false);
         dinosaur_checklist_tracks_the_visible_animal(true);
+        a_deer_hunt_follows_the_nearest_deer_then_the_unsearched_areas(false);
+        a_deer_hunt_follows_the_nearest_deer_then_the_unsearched_areas(true);
         manual_sweep_waits_for_pickup_and_then_visits_the_next_owned_marker();
         incomplete_marker_bank_does_not_complete_a_sweep();
         a_mid_approach_gap_does_not_advance_the_sweep();

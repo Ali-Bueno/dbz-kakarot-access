@@ -81,6 +81,7 @@ public:
     void retire_slot(std::uint32_t index);
     void reset();
     bool initial_index_complete() const { return initial_index_complete_; }
+    std::uint64_t late_serials() const { return objects_.late_serials(); }
 
     ObjectRef capture(std::uintptr_t address);
     ObjectRef capture_weak(std::int32_t index, std::uint32_t serial);

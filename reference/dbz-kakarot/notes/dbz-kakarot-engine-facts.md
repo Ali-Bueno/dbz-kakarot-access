@@ -23,3 +23,11 @@ Target game for the accessibility mod: **DRAGON BALL Z KAKAROT** (Bandai Namco /
 - **Wild field animals/mobs are NOT AT_Character**: separate tree `A0NN_BP_C < AnimalMob_Pawn_C < AT_MobAnimalBase < AT_MobBase < NpcPawn`. Position/bHidden reads only (no SpawnType/InteractState there).
 - **NavMesh**: maps ship 3 agent meshes (RecastNavMesh-Human/-Dinosaur/-Animal) + ~47 NavMeshBoundsVolumes, but `FindPathToLocationSynchronously` returns a valid-but-EMPTY path (0 points, "Invalid path") everywhere tested in Area04 field, even pinning each mesh actor as PathfindingContext. Pending: test inside a town (NPCs pathfind there, so tiles must exist someplace).
 - **CXX header dump** lives at `<game>\AT\Binaries\Win64\CXXHeaderDump\` (AT.hpp, AT_enums.hpp, NavigationSystem.hpp, UMG.hpp…) — grep it BEFORE guessing any member/signature.
+
+## Object serial numbers are assigned late (2026-12-11)
+
+`FUObjectItem::SerialNumber` is 0 until the first `TWeakObjectPtr` to that object, then fixed until
+the object dies. 0 → N at the same slot, address and class is the same object. Treating it as a new
+one (until v0.2.10) left long-cached references to native classes dead for the rest of the process:
+`terrain_route` then read the capsule's collision as nothing and refused every route, across loads and
+characters, and the instances of a Blueprint class whose own serial appeared left every scan.

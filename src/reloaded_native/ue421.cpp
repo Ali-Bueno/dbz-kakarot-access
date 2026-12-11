@@ -277,7 +277,9 @@ bool Unreal421::live(const ObjectRef& object) const
     const auto current = array();
     if (!current) return false;
     const auto item = slot(*current, object.index);
-    if (!item || item->address != object.address || item->serial != object.serial ||
+    // A serial appearing on a known object is not a new object (see ObjectIndex::publish).
+    const auto serial = objects_.resolve(object.index).serial;
+    if (!item || item->address != object.address || (serial && item->serial != serial) ||
         (item->flags & object_unavailable))
         return false;
     const auto header = read<ObjectHeader>(object.address);

@@ -2,6 +2,24 @@
 
 ---
 
+## 0.2.11 - 2026-12-11
+
+All about the radar. These changes pass the automatic tests, but have not been confirmed in the game
+yet, so tell us what still fails.
+
+- **No route at all.** In a long session the radar could stop finding routes, with any character,
+  until you restarted the game. The mod was losing track of something the game still had. The same
+  fault could also leave animals off the radar.
+- **Hunting quests.** When a quest asks for deer or a dinosaur, the radar now takes you to the nearest
+  animal, then to the next nearest, in any language. If there is none around, it goes through the
+  quest's hunting areas without sending you back to one you have already searched.
+- **Robots with Piccolo.** On HD the radar listed the robots of that mission as characters, in places
+  where you cannot fight them, sometimes well below the real fight. They are no longer listed.
+- **Quest items.** While you were looking for something like the apples, the radar could jump back and
+  forth between the item and the main quest. Now it stays on the item.
+
+---
+
 ## 0.2.10 - 2026-12-10
 
 These changes pass the automatic tests, but have not been confirmed in the game yet. If you are about

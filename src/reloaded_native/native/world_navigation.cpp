@@ -716,14 +716,21 @@ FieldTargetKind approach_kind(const VisibleMarker& marker, bool manual, bool int
     return FieldTargetKind::Destination;
 }
 
-const QuestItem* dinosaur_requirement(std::span<const QuestItem> requirements)
+// The animals a quest row can ask for, as the game writes them (QuestHuntingConditionParam names the
+// row by message id), and their E_ANIMAL_TYPE. The English text stands in without a message reader.
+struct HuntedAnimal {
+    std::string_view message, english, species;
+};
+
+constexpr HuntedAnimal hunted_animals[]{
+    {"Npc_ex80", "Deer", "animal_type_2"},
+    {"Npc_ex06", "Dinosaur", "animal_type_6"},
+};
+
+// A target being followed is left for another of its kind only when that one is clearly nearer.
+bool clearly_nearer(double candidate, double followed) noexcept
 {
-    const auto checklist = requirements.first(std::min<std::size_t>(requirements.size(), 32));
-    const auto item = std::ranges::find_if(checklist, [](const QuestItem& requirement) {
-        return requirement.kind == QuestKind::Main && requirement.name == "Dinosaur" &&
-            requirement.have < requirement.need;
-    });
-    return item == checklist.end() ? nullptr : &*item;
+    return candidate < followed * 0.7 - 500.0;
 }
 
 RadarFocus describe_marker(const VisibleMarker& marker, WorldPoint player, std::optional<PlanarHeading> camera)
@@ -815,7 +822,7 @@ struct WorldNavigation::Impl {
     std::uint16_t drain_buttons{};
     bool enabled{true}, suppress_auto{}, exploring{};
     std::uint64_t announced{}, explored{};
-    std::uint64_t reached_hunt_marker{};
+    std::vector<std::uint64_t> searched_areas; // hunting areas reached, oldest first
     std::optional<QuestKind> quest_focus;
     std::optional<GuidanceTime> side_missing_since;
     bool side_missing_announced{};
@@ -832,6 +839,12 @@ struct WorldNavigation::Impl {
         GuidanceTime seen;
     };
     std::optional<HeldQuest> held_quest;
+    // The quest animal or item last followed, kept the same way.
+    struct HeldTarget {
+        VisibleMarker marker;
+        GuidanceTime seen;
+    };
+    std::optional<HeldTarget> held_animal, held_item;
     std::optional<GuidanceTime> side_mark_since;
     std::optional<std::string> held_side_key;
     std::size_t companion_index{};
@@ -889,13 +902,15 @@ struct WorldNavigation::Impl {
         camera.reset();
         manual_present = sweep_present = false;
         drop_held_quest();
+        held_animal.reset();
+        held_item.reset();
         if (forget_selection) {
             manual.reset();
             prior_manual.reset();
             clear_sweep();
             companion_index = 0;
             preempt_until.reset();
-            reached_hunt_marker = 0;
+            searched_areas.clear();
         }
         tracked.reset();
         announced = explored = 0;
@@ -1416,58 +1431,124 @@ struct WorldNavigation::Impl {
         output.sweep_done = true;
     }
 
-    std::optional<VisibleMarker> required_dinosaur(Ui& ui, std::span<const QuestItem> requirements,
-                                                   QuestKind focus, std::span<const WorldPoi> points)
-    {
-        if (focus != QuestKind::Main) return {};
-        const auto request = dinosaur_requirement(requirements);
-        if (!request) return {};
+    struct Hunt {
+        const QuestItem* request{};
+        std::string_view species;
+    };
 
-        // Survival Skills counts the animal itself. Its drop table names the meat.
-        const auto dinosaur = [](const WorldPoi& point) {
-            return point.kind == WorldPoiKind::Hunt && point.living && point.label_key == "animal_type_6";
-        };
-        const WorldPoi* nearest{};
-        auto range = std::numeric_limits<double>::infinity();
-        for (const auto& point : points) {
-            if (!dinosaur(point)) continue;
-            const auto distance_to_player = distance(*player, point.position);
-            if (distance_to_player >= range) continue;
-            nearest = &point;
-            range = distance_to_player;
+    // The unfinished quest row that counts an animal, in whatever language the game shows it.
+    std::optional<Hunt> hunt(std::span<const QuestItem> requirements, QuestKind kind)
+    {
+        for (const auto& request : requirements.first(std::min<std::size_t>(requirements.size(), 32))) {
+            if (request.kind != kind || request.have >= request.need) continue;
+            const auto name = speak_text(request.name);
+            if (name.empty()) continue;
+            for (const auto& animal : hunted_animals)
+                if (name == animal.english || name == poi.message_text(animal.message))
+                    return Hunt{&request, animal.species};
         }
-        if (!nearest) return {};
-        const auto live = poi.revalidate(source, ui, world, nearest->actor, nearest->kind, *player);
-        if (!live || !dinosaur(*live)) return {};
-        auto target = poi_marker(*live, *player);
-        target.display_name = request->name + " (" + std::to_string(request->have) + "/" +
-                              std::to_string(request->need) + ")";
+        return {};
+    }
+
+    static std::string progress(const QuestItem& request)
+    {
+        return request.name + " (" + std::to_string(request.have) + "/" + std::to_string(request.need) + ")";
+    }
+
+    // Whether a target that stopped reading a moment ago can still be there to go to.
+    bool keeps(Ui& ui, const std::optional<HeldTarget>& target, GuidanceTime now)
+    {
+        return target && now - target->seen < quest_hold && !retired(ui, target->marker, true) &&
+               ui.integer(target->marker.actor, "bHidden") != 1;
+    }
+
+    // A hunting quest marks areas, some of them empty, hundreds of metres apart: while a wanted
+    // animal is in reach, the nearest one is the target.
+    std::optional<VisibleMarker> hunted_animal(Ui& ui, std::span<const QuestItem> requirements, QuestKind focus,
+                                               std::span<const WorldPoi> points, GuidanceTime now)
+    {
+        const auto wanted = hunt(requirements, focus);
+        if (!wanted) {
+            held_animal.reset();
+            return {};
+        }
+        // The quest row counts the animal itself. Its drop table names the meat.
+        const auto quarry = [&](const WorldPoi& point) {
+            return point.kind == WorldPoiKind::Hunt && point.living && point.label_key == wanted->species;
+        };
+        std::vector<const WorldPoi*> herd;
+        for (const auto& point : points)
+            if (quarry(point)) herd.push_back(&point);
+        const auto range = [&](const WorldPoi* point) { return distance(*player, point->position); };
+        std::ranges::sort(herd, {}, range);
+        if (held_animal && !herd.empty()) {
+            const auto followed = std::ranges::find_if(herd, [&](const WorldPoi* point) {
+                return point->actor == held_animal->marker.actor;
+            });
+            if (followed != herd.end() && !clearly_nearer(range(herd.front()), range(*followed)))
+                std::rotate(herd.begin(), followed, followed + 1);
+        }
+        std::optional<VisibleMarker> target;
+        for (const auto* point : std::span(herd).first(std::min<std::size_t>(herd.size(), 4))) {
+            const auto live = poi.revalidate(source, ui, world, point->actor, point->kind, *player);
+            if (!live || !quarry(*live)) continue;
+            target = poi_marker(*live, *player);
+            held_animal = HeldTarget{*target, now};
+            break;
+        }
+        if (!target) {
+            if (!keeps(ui, held_animal, now)) return {};
+            target = held_animal->marker;
+            if (const auto at = source.vector(target->actor, WorldVector::ActorLocation); at && finite(*at))
+                target->position = *at;
+        }
+        target->display_name = progress(*wanted->request);
         return target;
     }
 
-    std::optional<VisibleMarker> required_item(Ui& ui, std::span<const QuestItem> requirements, QuestKind focus)
+    std::optional<VisibleMarker> required_item(Ui& ui, std::span<const QuestItem> requirements, QuestKind focus,
+                                               GuidanceTime now)
     {
-        if (requirements.empty()) return std::nullopt;
-        const VisibleMarker* best{};
-        const QuestItem* required{};
-        for (const auto& marker : catalog) {
-            if (marker.drop_names.empty()) continue;
-            for (const auto& request : requirements.first(std::min<std::size_t>(requirements.size(), 32))) {
-                if (request.have >= request.need || request.kind != focus ||
-                    std::find(marker.drop_names.begin(), marker.drop_names.end(), request.name) == marker.drop_names.end())
-                    continue;
-                if (!best || marker.distance < best->distance) {
-                    best = &marker;
-                    required = &request;
-                }
+        const auto wanted = [&](const VisibleMarker& marker) -> const QuestItem* {
+            for (const auto& request : requirements.first(std::min<std::size_t>(requirements.size(), 32)))
+                if (request.have < request.need && request.kind == focus &&
+                    std::ranges::find(marker.drop_names, request.name) != marker.drop_names.end())
+                    return &request;
+            return nullptr;
+        };
+        std::optional<VisibleMarker> target;
+        auto followed = std::numeric_limits<double>::infinity();
+        if (held_item && wanted(held_item->marker)) {
+            target = revalidate(ui, held_item->marker);
+            if (target) followed = distance(*player, target->position);
+        }
+        std::vector<const VisibleMarker*> found;
+        for (const auto& marker : catalog)
+            if (!marker.drop_names.empty() && wanted(marker)) found.push_back(&marker);
+        const auto range = [&](const VisibleMarker* marker) { return distance(*player, marker->position); };
+        std::ranges::sort(found, {}, range);
+        // An icon leaves the minimap between two scans: one that no longer reads is not the end of
+        // the search, or the radar hops to the story marker and back (2026-12-11).
+        for (const auto* marker : std::span(found).first(std::min<std::size_t>(found.size(), 4))) {
+            if (target && !clearly_nearer(range(marker), followed)) break;
+            if (auto live = revalidate(ui, *marker)) {
+                target = std::move(live);
+                break;
             }
         }
-        if (!best) return std::nullopt;
-        auto live = revalidate(ui, *best);
-        if (!live) return std::nullopt;
-        live->display_name = required->name + " (" + std::to_string(required->have) + "/" +
-                             std::to_string(required->need) + ")";
-        return live;
+        if (target) {
+            if (target->drop_names.empty() && held_item) target->drop_names = held_item->marker.drop_names;
+            held_item = HeldTarget{*target, now};
+        } else if (keeps(ui, held_item, now)) {
+            target = held_item->marker;
+        } else {
+            held_item.reset();
+            return std::nullopt;
+        }
+        const auto* request = wanted(*target);
+        if (!request) return std::nullopt;
+        target->display_name = progress(*request);
+        return target;
     }
 
     bool combat_target(Ui& ui, const VisibleMarker& target)
@@ -1992,8 +2073,8 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
     const auto points = state.enabled || radar_view ? state.update_catalog(ui, input.now) : std::span<const WorldPoi>{};
     if (state.opened) state.update_focus(ui);
 
-    const bool active_dinosaur_hunt = dinosaur_requirement(input.requirements) != nullptr;
-    if (!active_dinosaur_hunt) state.reached_hunt_marker = 0;
+    const bool hunting = state.hunt(input.requirements, QuestKind::Main).has_value();
+    if (!hunting) state.searched_areas.clear();
 
     if (state.enabled && !preempt) state.pick_next_in_sweep(ui, out);
     std::optional<VisibleMarker> target;
@@ -2054,30 +2135,48 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
         if (!side && !(game_side && game_side->empty())) side = state.held(QuestKind::Sub, input.now);
         const bool tracking_side = side || (game_side ? !game_side->empty() : state.quest_focus == QuestKind::Sub);
         const auto quest_kind = tracking_side ? QuestKind::Sub : QuestKind::Main;
-        auto objective = state.required_dinosaur(ui, input.requirements, quest_kind, points);
-        if (!objective) objective = state.required_item(ui, input.requirements, quest_kind);
+        auto objective = state.hunted_animal(ui, input.requirements, quest_kind, points, input.now);
+        if (!objective) objective = state.required_item(ui, input.requirements, quest_kind, input.now);
+        // Once the last animal in reach is caught, the nearest area is next, not the one held before.
+        else if (!tracking_side) state.held_quest.reset();
         const bool item = objective.has_value();
         if (!objective && side) {
             if (mark_seen) state.held_quest = Impl::HeldQuest{*side, QuestKind::Sub, input.now};
             objective = std::move(side);
         }
         if (!objective && !tracking_side) {
-            const VisibleMarker* best{};
-            for (const auto& marker : state.markers) {
-                if (!quest_priority(marker) || quest_class(marker) == QuestKind::Sub) continue;
-                if (marker.actor.generation == state.reached_hunt_marker &&
-                    ground_distance(*state.player, marker.position) <= 800) continue;
-                // Between two equal objectives keep the one being followed.
-                const auto rank = [&](const VisibleMarker& entry) {
-                    return quest_priority(entry) * 2 + (state.held_quest && state.held_quest->marker.actor == entry.actor);
-                };
-                if (!best || rank(marker) > rank(*best) ||
-                    (rank(marker) == rank(*best) && best->distance > marker.distance))
-                    best = &marker;
+            const auto searched = [&](const VisibleMarker& marker) {
+                return std::ranges::find(state.searched_areas, marker.actor.generation) != state.searched_areas.end();
+            };
+            const auto choose = [&](auto accept) {
+                const VisibleMarker* best{};
+                for (const auto& marker : state.markers) {
+                    if (!quest_priority(marker) || quest_class(marker) == QuestKind::Sub || !accept(marker)) continue;
+                    // Between two equal objectives keep the one being followed.
+                    const auto rank = [&](const VisibleMarker& entry) {
+                        return quest_priority(entry) * 2 +
+                            (state.held_quest && state.held_quest->marker.actor == entry.actor);
+                    };
+                    // Markers are read now and then: measure from where the player is now.
+                    if (!best || rank(marker) > rank(*best) ||
+                        (rank(marker) == rank(*best) && distance(*state.player, best->position) >
+                                                            distance(*state.player, marker.position)))
+                        best = &marker;
+                }
+                return best;
+            };
+            const auto* best = choose([&](const auto& marker) { return !searched(marker); });
+            if (!best && !state.searched_areas.empty()) {
+                // Every hunting area has been visited: go round again, the one just left last.
+                state.searched_areas.erase(state.searched_areas.begin(), state.searched_areas.end() - 1);
+                best = choose([&](const auto& marker) { return !searched(marker); });
+                if (!best) best = choose([&](const auto& marker) {
+                    return ground_distance(*state.player, marker.position) > 800;
+                });
             }
             if (best) objective = state.revalidate(ui, *best);
             const auto held = state.held(QuestKind::Main, input.now);
-            if (held && held->actor.generation != state.reached_hunt_marker &&
+            if (held && !searched(*held) &&
                 (!objective || (held->actor != objective->actor && quest_priority(*held) > quest_priority(*objective))))
                 objective = held;
             else if (objective)
@@ -2154,9 +2253,13 @@ WorldNavigationResponse WorldNavigation::observe(Ui& ui, const WorldNavigationOb
     state.update_route(target ? &*target : nullptr, interaction, hunt && !hunt_sightline, out, observation);
     out.field = state.field.update(observation);
     const auto arrived = out.field.cue && out.field.cue->sound == GuidanceSound::Arrival;
-    const bool resume_hunt = target && arrived && input.autotrack && active_dinosaur_hunt &&
+    const bool resume_hunt = target && arrived && input.autotrack && hunting &&
         target->label.key == "nav_main";
-    if (resume_hunt) state.reached_hunt_marker = target->actor.generation;
+    if (resume_hunt &&
+        std::ranges::find(state.searched_areas, target->actor.generation) == state.searched_areas.end()) {
+        state.searched_areas.push_back(target->actor.generation);
+        out.hunt_report = state.poi.animals_report(state.source, ui, *state.player);
+    }
     state.approach_facing(ui, combat && !arrived ? &*target : nullptr, input.now, out);
     if (state.manual && arrived && !resume_hunt && state.manual_quest && state.manual->label.category == Category::Quests) {
         // Reaching a quest step is not the end of the quest: keep the lock so that the next

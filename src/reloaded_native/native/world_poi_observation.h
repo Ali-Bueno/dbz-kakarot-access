@@ -29,6 +29,8 @@ class WorldPoiObservation {
 public:
     // The spoken name of a character actor (speakerID, CharacterName, then its Cpl code).
     std::string character_name(Ui& ui, const ObjectRef& actor);
+    // A game message by id, or empty when it is unknown or this update's lookups are spent.
+    std::string message_text(std::string_view id) { return resolve(id); }
     using Message = std::function<std::optional<std::string>(std::string_view)>;
 
     explicit WorldPoiObservation(Message message = {});
@@ -40,6 +42,8 @@ public:
                                      WorldPoint player, GuidanceTime now);
     std::optional<WorldPoi> revalidate(WorldNavigationSource& source, Ui& ui, ObjectRef world,
                                         ObjectRef actor, WorldPoiKind kind, WorldPoint player);
+    // Log only: how many animals are loaded and why the nearest one is or is not listed.
+    std::string animals_report(WorldNavigationSource& source, Ui& ui, WorldPoint player);
     bool ready() const noexcept { return ready_; }
     std::uint64_t revision() const noexcept { return revision_; }
     void request_refresh() noexcept;

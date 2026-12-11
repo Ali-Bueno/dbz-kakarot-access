@@ -986,7 +986,8 @@ public:
         if (!state || (*state != 1 && *state != 2 && *state != 5))
             return unavailable("current movement mode is unavailable for terrain routing");
         const auto colliding = getter<std::uint8_t>(enabled_, capsule);
-        if (!colliding || (*colliding != 1 && *colliding != 3))
+        if (!colliding) return unavailable("capsule collision state unreadable");
+        if (*colliding != 1 && *colliding != 3)
             return unavailable("capsule collision queries are disabled");
 
         const auto profile = getter<NameId>(profile_, capsule);
@@ -1106,6 +1107,7 @@ private:
     bool ready()
     {
         if (engine_.live(library_) && engine_.live(movement_class_) &&
+            engine_.live(enabled_.owner) && engine_.live(capsule_.owner) &&
             engine_.live(sweep_.function) && engine_.live(line_.function) &&
             engine_.live(enabled_.function) && engine_.live(profile_.function) &&
             engine_.live(capsule_.function) && engine_.live(height_.function) &&

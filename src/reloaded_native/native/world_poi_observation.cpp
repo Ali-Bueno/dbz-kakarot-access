@@ -524,7 +524,10 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
         if (state->recipe) poi.label = phrase({poi.label, recipe});
         // Original drops a nameless NPC; on HD it is listed by category ("character"), as Lua did.
         // A character nobody can talk to is listed only by name (never as a bare "character").
-        else if (poi.label.empty() && (!ui.hd() || !state->detail)) return {};
+        // The robots of a story fight (placed as Enemy1..9, nameless) stand where the level parked
+        // them, not where the fight starts: 59 m under it or at the previous one (2026-12-11).
+        else if (poi.label.empty() && (!ui.hd() || !state->detail || ui.name(actor).starts_with("Enemy")))
+            return {};
     } else if (bank == Enemies) {
         poi.label = resolve(ui.property_text(actor, "speakerID"));
         if (poi.label.empty()) poi.label = resolve(ui.property_text(actor, "CharacterName"));
@@ -556,6 +559,32 @@ std::optional<WorldPoi> WorldPoiObservation::read(WorldNavigationSource& source,
     }
     if (source.world() != world_ || !ui.live(actor) || !ui.live(indexed)) return {};
     return poi;
+}
+
+std::string WorldPoiObservation::animals_report(WorldNavigationSource& source, Ui& ui, WorldPoint player)
+{
+    const auto loaded = ui.instances(classes[Animals].index);
+    ObjectRef nearest;
+    auto best = std::numeric_limits<double>::infinity();
+    std::size_t placed = 0;
+    for (const auto& animal : loaded) {
+        const auto point = current(source, ui, animal) ? source.vector(animal, WorldVector::ActorLocation) : std::nullopt;
+        if (!point || !finite(*point)) continue;
+        ++placed;
+        const auto away = distance(player, *point);
+        if (away >= best) continue;
+        best = away;
+        nearest = animal;
+    }
+    auto report = std::to_string(loaded.size()) + " animals loaded, " + std::to_string(placed) + " in this world";
+    if (!nearest) return report;
+    const auto mesh = ui.child(nearest, "Mesh");
+    const auto value = [](std::optional<std::int64_t> read) { return read ? std::to_string(*read) : std::string("unreadable"); };
+    return report + "; nearest " + ui.name(nearest) + " at " + std::to_string(static_cast<int>(best / 100)) +
+        " m, listed=" + (proof(source, ui, nearest, Animals) ? "yes" : "no") +
+        " hidden=" + value(ui.integer(nearest, "bHidden")) + " mesh visible=" + value(ui.integer(mesh, "bVisible")) +
+        " mesh hidden=" + value(ui.integer(mesh, "bHiddenInGame")) +
+        " type=" + value(ui.integer(ui.child(nearest, "NpcComponent"), "AnimalType"));
 }
 
 void WorldPoiObservation::sweep(WorldNavigationSource& source, Ui& ui, WorldPoint player, GuidanceTime now)

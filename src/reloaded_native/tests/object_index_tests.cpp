@@ -30,6 +30,16 @@ int main()
             "reused slot and pointer resurrected a retired reference");
     require(objects.matches(sibling), "retiring one slot invalidated another");
 
+    const auto unnumbered = objects.publish(11, 0x1400, 0x4000, 0);
+    const auto numbered = objects.publish(11, 0x1400, 0x4000, 5);
+    require(objects.matches(unnumbered) && numbered == unnumbered && objects.late_serials() == 1,
+            "a serial assigned to a known object invalidated its references");
+    require(objects.for_class(0x4000).size() == 3, "a late serial hid an instance from its class");
+    const auto successor = objects.publish(11, 0x1400, 0x4000, 6);
+    require(!objects.matches(unnumbered) && objects.matches(successor),
+            "a changed serial kept the old reference alive");
+    objects.retire(11);
+
     const auto renewed = objects.publish(7, 0x1200, 0x5000, 2);
     require(!objects.matches(reused) && objects.matches(renewed),
             "serial or class change did not replace the old reference");

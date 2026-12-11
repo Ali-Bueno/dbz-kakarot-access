@@ -33,7 +33,7 @@ struct FrameTiming
 
     void sample(kakarot::native::Runtime& runtime, Clock::time_point before_index,
                 Clock::time_point after_index, Clock::time_point before_reader,
-                Clock::time_point after_reader)
+                Clock::time_point after_reader, std::uint64_t late_serials)
     {
         using Milliseconds = std::chrono::duration<double, std::milli>;
         index_peak_ms = std::max(index_peak_ms, Milliseconds(after_index - before_index).count());
@@ -43,7 +43,8 @@ struct FrameTiming
         runtime.log("[KakarotAccess.Reloaded] native frame work: frames=" +
                     std::to_string(frames) + " index max=" + std::to_string(index_peak_ms) +
                     "ms readers max=" + std::to_string(reader_peak_ms) +
-                    "ms cumulative speech calls=" + std::to_string(runtime.speech_calls()));
+                    "ms cumulative speech calls=" + std::to_string(runtime.speech_calls()) +
+                    " late serials=" + std::to_string(late_serials));
         started = after_reader;
         frames = 0;
         index_peak_ms = reader_peak_ms = 0;
@@ -146,7 +147,8 @@ KAKAROT_CORE_API int KakCoreFrame(std::uintptr_t viewport, bool foreground)
         }
         const auto before_reader = Clock::now();
         core->runtime->frame(foreground);
-        core->timing.sample(*core->runtime, before_index, after_index, before_reader, Clock::now());
+        core->timing.sample(*core->runtime, before_index, after_index, before_reader, Clock::now(),
+                            core->engine->late_serials());
         return core->runtime->ready() ? Frame::Ready : Frame::Warming;
     } catch (const std::exception& exception) {
         frame_fault(exception.what());
