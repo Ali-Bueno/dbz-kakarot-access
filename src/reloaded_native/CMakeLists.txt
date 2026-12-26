@@ -4,6 +4,10 @@ project(KakarotAccessNative LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Games install older Visual C++ runtimes (before 14.40), which crash when they lock a mutex that
+# the constexpr constructor of newer toolsets left zeroed.
+add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+
 add_library(kakarot_unreal STATIC ue421.cpp)
 target_include_directories(kakarot_unreal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
